@@ -65,9 +65,11 @@ export const aoCarregar = (f: () => void) => { ouvintes.add(f); return () => { o
 /** Espera todas as texturas já pedidas. Fotos e miniaturas dependem disso. */
 export async function prontas() { while (pendentes.size) await Promise.all(pendentes); }
 const real = (nome: string) => { const id = nome.slice(nome.indexOf(":") + 1); return REAIS.has(id) && url(id) ? id : null; };
+/** Cor lisa enquanto a foto não chega: sem imagem, a superfície sairia preta. */
+function provisoria(cor: boolean) { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d")!; g.fillStyle = cor ? "#7d7a6e" : "#8080ff"; g.fillRect(0, 0, 1, 1); return c; }
 function imagem(u: string, tamanho: number, cor: boolean) {
-  let t = imagens.get(u); if (t) return t; const n = t = new THREE.Texture(); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.repeat.setScalar(ESCALA / tamanho); n.anisotropy = 8; if (cor) n.colorSpace = THREE.SRGBColorSpace; imagens.set(u, n);
-  const q = new THREE.ImageLoader().loadAsync(u).then(i => { n.image = i; n.needsUpdate = true; const m = medias.get(n); if (m) medir(n, m.value); }, () => console.warn("Textura não carregou: " + u)).finally(() => { pendentes.delete(q); ouvintes.forEach(f => f()); }); pendentes.add(q); return n;
+  let t = imagens.get(u); if (t) return t; const n: THREE.Texture<HTMLCanvasElement | HTMLImageElement> = t = new THREE.Texture<HTMLCanvasElement | HTMLImageElement>(provisoria(cor)); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.needsUpdate = true; n.repeat.setScalar(ESCALA / tamanho); n.anisotropy = 8; if (cor) n.colorSpace = THREE.SRGBColorSpace; imagens.set(u, n);
+  const q = new THREE.ImageLoader().loadAsync(u).then(i => { n.dispose(); /* o tamanho mudou */ n.image = i; n.needsUpdate = true; const m = medias.get(n); if (m) medir(n, m.value); }, () => console.warn("Textura não carregou: " + u)).finally(() => { pendentes.delete(q); ouvintes.forEach(f => f()); }); pendentes.add(q); return n;
 }
 const mats = new Map<string, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>();
 /** Mapas de luz dos andares, um abaixo do outro na mesma textura, divididos por todos os materiais. */

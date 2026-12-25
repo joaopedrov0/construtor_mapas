@@ -56,3 +56,4 @@ nav { display: flex; gap: 2px; padding: 6px; overflow-x: auto; } nav button { di
 @media (max-width: 1240px) { header { grid-template-columns: auto auto auto; justify-content: space-between; } .nome { width: 110px; } header .placa:not(.menu) > button:not(.ic) { padding-inline: 8px; } }
 @media (max-width: 1000px) { header { grid-template-columns: 1fr auto; } header > .placa { grid-row: 2; grid-column: 1 / -1; justify-self: center; } aside { top: 146px; max-height: calc(100dvh - 254px); } .rotulo { top: 146px; } .app:has(.bandeja) aside { max-height: calc(100dvh - 146px - 222px); min-height: 120px; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: background .12s; } }
+.chegando { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: rgb(28 35 38 / .9); color: #fff; font-size: 13px; z-index: 3; pointer-events: none; }

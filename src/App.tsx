@@ -8,7 +8,7 @@ import { Achar, simples, type Achado } from "./Achar";
 import { lugar, OUTROS } from "./grupos";
 import { MADEIRAS, pintavel, TECIDOS, PEDRAS, tonsDe } from "./pintura";
 import { SUSTENTOS } from "./sustento";
-import { ajustar, apagar, escalarConjunto, importada, importar, receber } from "./pecas";
+import { ajustar, apagar, chegando, escalarConjunto, importada, importar, receber } from "./pecas";
 import { pintarVaos, cercarAbertura, criarAndar, pintarPeca, exemplo, mudarEstilo, duplicarObjeto, girarObjeto, mudaAmbiente, mudaObjeto, removerObjeto, trocarPeca, mudaCaptura, noAndar, removerAndar, usar, type Ferramenta, type Conteudo, type NomeVista, alternarDupla, isola, mudarVista, usarFerramenta, vistaAtual } from "./estado";
 import { exportarPng, exportarUvtt, exportarVista, salvarConjunto, salvarProjeto } from "./exportar";
 import { cercar, limites, novoId, novoProjeto, QUADRADO, UNIDADE, validar, type Caminho, type Captura, type Cobertura, type Escada, type Modelo, type Efeitos, type Periodo, type Projeto } from "./modelo";
@@ -99,7 +99,7 @@ function Amostras<T extends string>({ rotulo, prefixo, itens, valor, mudar }: { 
 }
 /** Miniaturas já desenhadas, com a peça que gerou cada uma. */
 const minis = new Map<string, { d: Def; url: string }>();
-function miniaturas() { const faltam = Object.keys(CATALOGO).filter(t => minis.get(t)?.d !== CATALOGO[t]); if (faltam.length) { const m = Motor.catalogo(faltam); for (const t of faltam) minis.set(t, { d: CATALOGO[t], url: m[t] }); } return minis; }
+function miniaturas() { const faltam = Object.keys(CATALOGO).filter(t => !CATALOGO[t].ausente && minis.get(t)?.d !== CATALOGO[t]); if (faltam.length) { const m = Motor.catalogo(faltam); for (const t of faltam) minis.set(t, { d: CATALOGO[t], url: m[t] }); } return minis; }
 const usos = (p: Projeto, t: string) => p.andares.reduce((n, a) => n + a.objetos.filter(o => o.tipo === t).length, 0);
 /** Importa os arquivos e já deixa a última peça pronta para colocar. */
 async function trazer(fs: File[]) {
@@ -115,7 +115,7 @@ function Paleta({ cat, tipo, busca, setBusca, ajustar }: { cat: Cat; tipo: Tipo;
       {s.modo !== "um" && (s.modo === "area" || CATALOGO[s.pecas[grupo]]?.varia) && <label className="campo"><span>Densidade</span><input type="range" aria-label="Densidade" min={0} max={100} step={5} value={s.densidade} onChange={e => s.por({ densidade: +e.target.value })} /><output>{s.densidade}%</output></label>}<span className="nota">{{ um: "G gira · Esc termina", area: "Arraste a área", linha: "Clique nos pontos · Enter termina" }[s.modo]}</span><span className="espaco" />
       {importada(s.pecas[grupo]) && <button title="Tamanho, frente e luz da peça escolhida" onClick={ajustar}>Ajustar peça</button>}<button onClick={() => arq.current?.click()}>Importar peças (.glb)</button><button aria-expanded={toda} onClick={() => setToda(!toda)}>{toda ? "Mostrar menos" : "Ver todas"}</button></div>
     {meus.length > 0 && <div className="filtros" role="group" aria-label="Conjunto">{["", ...meus].map(c => <button key={c} aria-pressed={so === c} onClick={() => setConjunto(c)}>{c || "Todos os conjuntos"}</button>)}</div>}
-    <div className={toda ? "paleta toda" : "paleta"} role="group" aria-label={tipo.nome} onWheel={e => { if (!toda && !e.shiftKey) e.currentTarget.scrollLeft += e.deltaY; }}>{vistos.map(([c, l]) => <div key={c}>{(acha || so) && <h3>{c}</h3>}<div className="fila">{l.map(([t, d]) => <button key={t} aria-pressed={s.pecas[grupo] === t} title={[d.nome, d.conjunto, s.todos && nomeEstilo(d.estilo)].filter(Boolean).join(" · ")} onClick={() => s.por({ ferramenta: d.grupo, pecas: { ...s.pecas, [d.grupo]: t } })}><img src={m.get(t)!.url} alt="" /><span>{d.nome}</span></button>)}</div></div>)}{!vistos.length && <p className="nota">Nenhuma peça com esse nome em {cat.nome}. Ctrl+K procura no editor inteiro.</p>}</div>
+    <div className={toda ? "paleta toda" : "paleta"} role="group" aria-label={tipo.nome} onWheel={e => { if (!toda && !e.shiftKey) e.currentTarget.scrollLeft += e.deltaY; }}>{vistos.map(([c, l]) => <div key={c}>{(acha || so) && <h3>{c}</h3>}<div className="fila">{l.map(([t, d]) => <button key={t} aria-pressed={s.pecas[grupo] === t} title={[d.nome, d.conjunto, s.todos && nomeEstilo(d.estilo)].filter(Boolean).join(" · ")} onClick={() => s.por({ ferramenta: d.grupo, pecas: { ...s.pecas, [d.grupo]: t } })}><img src={m.get(t)!.url} alt="" /><span>{d.nome}</span></button>)}</div></div>)}{chegando() && <p className="nota" role="status">Carregando peças…</p>}{!vistos.length && !chegando() && <p className="nota">Nenhuma peça com esse nome em {cat.nome}. Ctrl+K procura no editor inteiro.</p>}</div>
     <input ref={arq} type="file" data-testid="glb" accept=".glb,.json" multiple hidden onChange={e => { const f = [...e.target.files ?? []]; e.target.value = ""; if (f.length) trazer(f); }} /></>;
 }
 /** Tamanho, posição e função de uma peça importada. Vale para todas as cópias dela. */
@@ -384,7 +384,7 @@ export function App() {
   const chavePainel = [painel, f, s.objeto, s.escada, s.caminho, s.ambiente, vista].join(), aberto = (!Array.isArray(conteudo) || conteudo.length > 0) && fechado !== chavePainel;
 
   return <div className="app"><h1 className="oculto">Construtor de mapas</h1>
-    <Tela />
+    <Tela />{chegando() && <p className="chegando" role="status">Carregando peças…</p>}
     <header>
       <div className="lado" ref={menuRef}><div className="placa"><button className="ic" aria-label="Menu do projeto" title="Menu do projeto" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icone n="menu" /></button><input className="nome" aria-label="Nome do projeto" value={p.nome} onChange={e => s.mudar(q => ({ ...q, nome: e.target.value }), "nome")} /><button className="lembra" aria-label="Buscar no editor" aria-keyshortcuts="Control+K" title="Buscar ferramentas, peças e ajustes (Ctrl+K)" aria-expanded={acha} onClick={() => setAcha(true)}><Icone n="busca" t={18} /><span>Buscar</span><kbd>Ctrl K</kbd></button></div>
         {menu && <div className="placa menu"><div className="acoes"><button onClick={comMenu(() => { s.abrir(novoProjeto()); enquadrar(); })}>Novo</button><button onClick={comMenu(() => { s.abrir(exemplo()); enquadrar(); })}>Exemplo</button><button onClick={comMenu(() => arquivo.current?.click())}>Abrir</button><button title="Ctrl+S" onClick={comMenu(() => salvarProjeto(p))}>Salvar arquivo</button></div>

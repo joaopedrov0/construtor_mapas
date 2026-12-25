@@ -30,3 +30,5 @@ Para dizer o estilo e os créditos do conjunto inteiro, use a chave `_conjunto`:
 - **KayKit Dungeon**: estilizado, de Kay Lousberg (CC0)
 
 Os dois são gerados por `python ferramentas/preparar_conjuntos.py`. Rodar de novo sobrescreve as fichas e os arquivos deles.
+
+Depois, compacte: `cd ferramentas/compactar && npm install && npm run compactar`. As peças ficam com cerca de um terço do tamanho, sem perder triângulos.
