@@ -1,0 +1,8 @@
+.cidade .hora { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; min-width: 78px; }
+.cidade .fila.baixa { max-height: 156px; overflow-y: auto; flex-wrap: wrap; } .cidade .fila span { overflow-wrap: anywhere; }
+.cidade .novos { margin-top: 8px; align-items: center; } .cidade .novos button { display: inline-flex; align-items: center; gap: 6px; } .cidade .novos i { width: 11px; height: 11px; border-radius: 3px; }
+.cidade .controles.largo { grid-template-columns: 1fr; display: grid; } .cidade .controles.largo input { flex: 1; width: 100%; max-width: none; }
+.agora { margin: 0 0 6px; } .agora span { display: block; margin-top: 3px; }
+.dia { display: block; width: 100%; cursor: pointer; margin-bottom: 8px; } .dia rect { fill: currentColor; opacity: .5; } .dia line { stroke: #ffc247; stroke-width: 2; }
+.periodo { padding: 6px 0 8px; border-top: 1px solid var(--lin); } .periodo.atual { box-shadow: -3px 0 0 #ffc247; } .periodo .campo > output { width: 92px !important; } .periodo > input { width: 100%; font: inherit; font-size: 13px; color: inherit; background: var(--campo); border: 1px solid var(--lin); border-radius: 7px; padding: 6px 8px; }
+.legenda { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; } .legenda i { flex: 1; max-width: 260px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, #2854aa, #30a078 33%, #f0c83c 66%, #d63024); }

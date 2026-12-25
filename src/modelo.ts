@@ -11,7 +11,7 @@ export type TipoAresta = "parede" | "porta" | "janela" | "aberto" | "baixa";
 export type MatPiso = string; export type MatParede = string; export type MatTerreno = string;
 
 /** Formato do telhado. `angulo` em graus; `cruza` vira a cumeeira para o lado curto. */
-export interface Cobertura { forma: "reto" | "duas" | "quatro" | "cone"; angulo?: number; cruza?: boolean }
+export interface Cobertura { forma: "reto" | "duas" | "quatro" | "cone"; angulo?: number; cruza?: boolean; /** quanto o telhado passa da parede, em metros; vazio é BEIRAL */ beiral?: number }
 export interface Ambiente { id: string; nome: string; piso: MatPiso; parede: MatParede; /** tonalidades (#rrggbb); vazio é a original */ tomPiso?: string; tomParede?: string; /** varanda, terraço ou pátio: não tem telhado */ aberto?: boolean; /** só se for diferente do resto do prédio */ cobertura?: Cobertura; /** do piso ao teto, em metros; vazio usa a do andar */ altura?: number }
 /** `pontos`: caminho do pé ao topo, em quadrados. Com `caracol` (1 = horário, -1 = anti-horário), são o centro e o primeiro degrau.
  *  `ate`: "andar" vai ao andar de cima, um número sobe esses metros; vazio decide sozinho pelo desnível no fim do caminho. */
@@ -68,7 +68,7 @@ export type Periodo = "dia" | "tarde" | "noite";
 export interface Sol { ligado: boolean; azimute: number; elevacao: number; periodo: Periodo; claridade: number; forca: number }
 export const SOL: Sol = { ligado: true, azimute: 135, elevacao: 45, periodo: "dia", claridade: 35, forca: 100 };
 /** Caminho ou rio no terreno. `mat` é um material de terreno, "agua", "ponte_madeira" ou "ponte_pedra". Medidas em quadrados. */
-export interface Caminho { id: string; pontos: Ponto[]; largura: number; mat: string; /** sem arredondar as curvas */ reto?: boolean; /** só nas pontes: id do andar onde cada ponta chega; vazio é o térreo */ de?: string; ate?: string; /** tonalidade do chão, da água ou da ponte */ cor?: string }
+export interface Caminho { id: string; pontos: Ponto[]; largura: number; mat: string; /** sem arredondar as curvas */ reto?: boolean; /** lago redondo ou oval: `pontos` é só o centro, `largura` vai de oeste a leste e este valor, de norte a sul */ redondo?: number; /** só nas pontes: id do andar onde cada ponta chega; vazio é o térreo */ de?: string; ate?: string; /** tonalidade do chão, da água ou da ponte */ cor?: string }
 /** Peça em cima do telhado; `x` e `y` em quadrados. A altura vem do telhado que estiver ali. */
 export interface NoTelhado { id: string; tipo: "chamine" | "janela"; x: number; y: number }
 export type FiltroCor = "quente" | "frio" | "sombrio" | "encantado" | "sepia" | "pb" | "antigo";

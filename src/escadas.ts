@@ -1,6 +1,7 @@
 /** Escadas: do caminho traçado aos degraus. Só contas: quem desenha é `geometria.ts`. Alturas em metros acima do piso do andar. */
 import { casaDaEscada, casas, parte } from "./casas";
 import { obras } from "./relevo";
+import { trechos } from "./paredes";
 import { ambienteEm, chave, dentro, limpo, nivelEm, QUADRADO as Q, type Andar, type Escada, type Modelo, type Ponto, type Projeto } from "./modelo";
 
 export interface Degrau { pol: Ponto[]; de: number; ate: number; /** faixa da beirada de quem sobe */ beira?: Ponto[] }
@@ -79,8 +80,8 @@ export const precisa = (l: Lance) => Math.ceil((l.topo - l.base) * 1.2 / Q * 2) 
 
 // ---- recortes de polígonos convexos
 const area2 = (p: Ponto[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a.x * b.y - b.x * a.y; }, 0);
-function corta(p: Ponto[], a: Ponto, b: Ponto, s: number): Ponto[] { const d = (q: Ponto) => { const v = ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) * s; return Math.abs(v) < 1e-9 ? 0 : v; }, r: Ponto[] = []; p.forEach((u, i) => { const v = p[(i + 1) % p.length], du = d(u), dv = d(v); if (du >= 0) r.push(u); if ((du > 0 && dv < 0) || (du < 0 && dv > 0)) { const t = du / (du - dv); r.push({ x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t }); } }); return r; }
-const grande = (p: Ponto[]) => p.length > 2 && Math.abs(area2(p)) > 2e-4;
+export function corta(p: Ponto[], a: Ponto, b: Ponto, s: number): Ponto[] { const d = (q: Ponto) => { const v = ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) * s; return Math.abs(v) < 1e-9 ? 0 : v; }, r: Ponto[] = []; p.forEach((u, i) => { const v = p[(i + 1) % p.length], du = d(u), dv = d(v); if (du >= 0) r.push(u); if ((du > 0 && dv < 0) || (du < 0 && dv > 0)) { const t = du / (du - dv); r.push({ x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t }); } }); return r; }
+export const grande = (p: Ponto[]) => p.length > 2 && Math.abs(area2(p)) > 2e-4;
 /** O que sobra de `pol` sem os recortes, em pedaços convexos. */
 export function subtrai(pol: Ponto[], furos: Ponto[][]): Ponto[][] {
   let r = [pol]; for (const f of furos) { const s = Math.sign(area2(f)); r = r.flatMap(p => { let resto = p; const fora: Ponto[][] = []; for (let i = 0; i < f.length && resto.length > 2; i++) { const a = f[i], b = f[(i + 1) % f.length]; if (dist(a, b) < 1e-6) continue; const o = corta(resto, a, b, -s); if (grande(o)) fora.push(o); resto = corta(resto, a, b, s); } return grande(resto) ? fora : [p]; }); } return r;
@@ -92,6 +93,15 @@ export const celulasEscada = (e: Escada, an: Andar) => celulasDe(lance(e, an).de
 export const naEscada = (e: Escada, an: Andar, p: Ponto) => lance(e, an).degraus.some(d => dentro(d.pol, p.x, p.y));
 /** Tem onde apoiar? No térreo a escada pode ficar do lado de fora. */
 export const cabe = (e: Escada, an: Andar, terreo: boolean) => { const c = celulasEscada(e, an); return c.length > 0 && c.every(([x, y]) => terreo || ambienteEm(an, x + .5, y + .5) !== undefined); };
+const RODA = Array.from({ length: 8 }, (_, i) => ({ x: .17 * Math.cos(i * Math.PI / 4 + .31), y: .17 * Math.sin(i * Math.PI / 4 + .31) }));
+/** Parede no meio dos degraus? "aqui": neste andar; "acima": no andar de cima, onde quem sobe bateria nela. Encostar não conta, portas e vãos livres são passagem, e dá para passar por cima de uma parede baixa. */
+export function atravessa(e: Escada, an: Andar, cima?: Andar): "aqui" | "acima" | undefined {
+  const l = lance(e, an), bate = (a: Andar, ds: Degrau[]) => { if (!ds.length) return false; const xs = ds.flatMap(d => d.pol.map(p => p.x)), ys = ds.flatMap(d => d.pol.map(p => p.y)), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return trechos(a).some(t => { if (t.tipo === "porta" || Math.max(t.p.x, t.q.x) < x0 || Math.min(t.p.x, t.q.x) > x1 || Math.max(t.p.y, t.q.y) < y0 || Math.min(t.p.y, t.q.y) > y1) return false; const us = t.tipo === "baixa" ? ds.filter(d => d.de - l.base < 1.1) : ds, dentroDela = (x: number, y: number) => us.some(d => dentro(d.pol, x, y)), n = Math.max(1, Math.ceil(dist(t.p, t.q) / .06));
+      for (let i = 0; i <= n; i++) { const x = t.p.x + (t.q.x - t.p.x) * i / n, y = t.p.y + (t.q.y - t.p.y) * i / n; if (RODA.every(r => dentroDela(x + r.x, y + r.y))) return true; } return false; }); };
+  return bate(an, l.degraus) ? "aqui" : cima && l.chega && bate(cima, l.degraus.filter(d => d.ate > an.altura - 2.1)) ? "acima" : undefined;
+}
+export const AVISO_PAREDE = { aqui: "A escada atravessa uma parede.", acima: "A escada sai embaixo de uma parede do andar de cima." };
 export interface Vaos { /** quadrados inteiros sem piso */ furos: Ponto[][]; cel: Set<string>; /** pedaços de piso entre o último degrau e a borda da abertura */ patamar: Ponto[][]; /** bordas por onde se sai da escada */ saidas: Set<string> }
 const quadro = (x: number, y: number): Ponto[] => [{ x, y }, { x: x + 1, y }, { x: x + 1, y: y + 1 }, { x, y: y + 1 }];
 /** Parte de `p` dentro de `f`, os dois convexos. */

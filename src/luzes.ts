@@ -7,14 +7,14 @@ import { trechos, type Trecho, FRESTA, tapados, vazado } from "./paredes";
 import { contornoDe } from "./sombras";
 import { juntar } from "./uvtt";
 
-export interface Fonte { x: number; y: number; alcance: number; cor: string }
+export interface Fonte { x: number; y: number; alcance: number; cor: string; /** para onde a peça está virada, em graus */ giro?: number }
 /** `n` aponta para fora do móvel: só a face de trás bloqueia, para a luz alcançar o próprio móvel. */
 interface Barreira { p: Ponto; q: Ponto; n?: Ponto; corpo?: Ponto[] }
 export const CORES_SOL: Record<Periodo, { cor: string; sol: number; ceu: string; chao: string; luzes: number; janela: number }> = {
   dia: { cor: "#fff1dc", sol: 2.3, ceu: "#f2f6ff", chao: "#b8ab98", luzes: .22, janela: .4 }, tarde: { cor: "#ffb888", sol: 1.9, ceu: "#b9b4d8", chao: "#8a7680", luzes: .8, janela: .7 }, noite: { cor: "#9db8ff", sol: .5, ceu: "#8ea6e6", chao: "#59658f", luzes: 1.25, janela: .22 },
 };
 export const corDaLuz = (tipo: string, cor?: string) => { const d = CATALOGO[tipo]; return d.corLuz === "cor" ? cor ?? d.cor! : d.corLuz ?? "#ffb765"; };
-export const fontes = (an: Andar, sem?: Set<string>): Fonte[] => an.objetos.filter(o => def(o)?.luz && !sem?.has(o.id)).map(o => ({ x: o.x, y: o.y, alcance: def(o).luz! * o.escala, cor: corDaLuz(o.tipo, o.cor) }));
+export const fontes = (an: Andar, sem?: Set<string>): Fonte[] => an.objetos.filter(o => def(o)?.luz && !sem?.has(o.id)).map(o => ({ x: o.x, y: o.y, alcance: def(o).luz! * o.escala, cor: corDaLuz(o.tipo, o.cor), giro: o.giro }));
 
 export function barreiras(an: Andar, ts: Trecho[] = trechos(an), sem?: Set<string>): Barreira[] {
   const r: Barreira[] = [], malha: { o: "h" | "v"; x: number; y: number }[] = [];
@@ -27,6 +27,13 @@ export function barreiras(an: Andar, ts: Trecho[] = trechos(an), sem?: Set<strin
 function bate(c: Ponto, dx: number, dy: number, bs: Barreira[], max: number) { let m = max; for (const { p, q } of bs) { const ex = q.x - p.x, ey = q.y - p.y, d = dx * ey - dy * ex; if (Math.abs(d) < 1e-12) continue; const px = p.x - c.x, py = p.y - c.y, t = (px * ey - py * ex) / d, u = (px * dy - py * dx) / d; if (t > 1e-6 && t < m && u >= -1e-9 && u <= 1 + 1e-9) m = t; } return m; }
 /** As barreiras que importam para uma luz em `c`: ao alcance, sem as faces voltadas para ela e sem o móvel onde ela está. */
 function perto(c: Ponto, R: number, bs: Barreira[]) { return bs.filter(({ p, q, n, corpo }) => { if (n && n.x * (p.x - c.x) + n.y * (p.y - c.y) <= 0) return false; if (corpo && dentro(corpo, c.x, c.y)) return false; const dx = q.x - p.x, dy = q.y - p.y, t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x + dx * t - c.x, p.y + dy * t - c.y) <= R; }); }
+const FOLGA = .13;
+/** Tira a chama de dentro da parede. Bem na linha dela, a luz sairia para os dois lados: vale o lado para onde a peça está virada. */
+export function afastar<T extends Ponto & { giro?: number }>(f: T, bs: Barreira[]): T {
+  let { x, y } = f; const g = (f.giro ?? 0) * Math.PI / 180, fx = -Math.sin(g), fy = Math.cos(g);
+  for (let v = 0; v < 2; v++) for (const { p, q, n } of bs) { if (n) continue; const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy); if (l < 1e-9) continue; const t = ((x - p.x) * dx + (y - p.y) * dy) / (l * l); if (t < -1e-6 || t > 1 + 1e-6) continue; const nx = -dy / l, ny = dx / l, d = (x - p.x) * nx + (y - p.y) * ny; if (Math.abs(d) >= FOLGA) continue; const s = Math.abs(d) > .005 ? Math.sign(d) : nx * fx + ny * fy < -1e-6 ? -1 : 1; x += nx * (s * FOLGA - d); y += ny * (s * FOLGA - d); }
+  return x === f.x && y === f.y ? f : { ...f, x, y };
+}
 /** Polígono visível a partir de `c`, em volta dele. */
 export function visivel(c: Ponto, R: number, todas: Barreira[]): Ponto[] {
   const bs = perto(c, R, todas), a: number[] = []; for (let i = 0; i < 48; i++) a.push(i / 48 * 2 * Math.PI - Math.PI); for (const b of bs) for (const q of [b.p, b.q]) { const g = Math.atan2(q.y - c.y, q.x - c.x); a.push(g - 1e-4, g + 1e-4); } a.sort((x, y) => x - y); let u = -9; const unicos = a.filter(g => g - u > 1e-6 && ((u = g), true));
@@ -34,8 +41,8 @@ export function visivel(c: Ponto, R: number, todas: Barreira[]): Ponto[] {
 }
 export const enxerga = (a: Ponto, b: Ponto, bs: Barreira[]) => { const d = Math.hypot(b.x - a.x, b.y - a.y); return d < 1e-6 || bate(a, (b.x - a.x) / d, (b.y - a.y) / d, perto(a, d, bs), d) >= d - 1e-6; };
 
-/** Triângulos do mapa. `pos` em quadrados; `rel` é a posição relativa à fonte (1 = fim do alcance); `cor` é linear. */
-export interface Mapa { pos: number[]; rel: number[]; cor: number[]; area: { x: number; y: number; w: number; h: number } }
+/** Triângulos do mapa. `pos` em quadrados; `rel` é a posição relativa à fonte (1 = fim do alcance); `raio` é o alcance em metros, um por vértice (0 = sol ou lua); `cor` é linear. */
+export interface Mapa { pos: number[]; rel: number[]; raio: number[]; cor: number[]; area: { x: number; y: number; w: number; h: number } }
 const linear = (c: string, k: number) => [1, 3, 5].map(i => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4) * k; });
 /** Leques já calculados. Mexer em um canto do mapa só recalcula as luzes que alcançam aquele canto. */
 const leques = new Map<string, { pos: number[]; rel: number[] }>();
@@ -47,8 +54,8 @@ function leque(f: Fonte, todas: Barreira[]) {
 }
 const AMOSTRAS = 8, RAIO = .07;
 export function mapaDeLuz(an: Andar, sol: Sol, area: Mapa["area"], sem?: Set<string>, abertos?: Set<string>, /** só as luzes e janelas desta parte; as paredes de todas continuam bloqueando */ so?: Andar): Mapa {
-  const ts = trechos(an), bs = barreiras(an, ts, sem), m: Mapa = { pos: [], rel: [], cor: [], area }, L = CORES_SOL[sol.periodo], tri = (v: Ponto[], r: Ponto[], c: number[]) => { for (let i = 0; i < 3; i++) { m.pos.push(v[i].x, v[i].y); m.rel.push(r[i].x, r[i].y); m.cor.push(c[0], c[1], c[2]); } };
-  const forca = L.luzes * sol.forca / 100; if (forca > 0) for (const f of fontes(so ?? an, sem)) { const [r, g, b] = linear(f.cor, forca * 1.7 / AMOSTRAS), l = leque(f, bs); for (let i = 0; i < l.pos.length; i += 2) { m.pos.push(l.pos[i], l.pos[i + 1]); m.rel.push(l.rel[i], l.rel[i + 1]); m.cor.push(r, g, b); } }
+  const ts = trechos(an), bs = barreiras(an, ts, sem), m: Mapa = { pos: [], rel: [], raio: [], cor: [], area }, L = CORES_SOL[sol.periodo], tri = (v: Ponto[], r: Ponto[], c: number[]) => { for (let i = 0; i < 3; i++) { m.pos.push(v[i].x, v[i].y); m.rel.push(r[i].x, r[i].y); m.raio.push(0); m.cor.push(c[0], c[1], c[2]); } };
+  const forca = L.luzes * sol.forca / 100; if (forca > 0) for (const f of fontes(so ?? an, sem).map(f => afastar(f, bs))) { const [r, g, b] = linear(f.cor, forca * 1.7 / AMOSTRAS), l = leque(f, bs); for (let i = 0; i < l.pos.length; i += 2) { m.pos.push(l.pos[i], l.pos[i + 1]); m.rel.push(l.rel[i], l.rel[i + 1]); m.raio.push(f.alcance * Q); m.cor.push(r, g, b); } }
   if (sol.ligado) { const cor = linear(L.cor, L.janela), O = { x: 0, y: 0 }; for (const [a, b, c, d] of sols(so ?? an, sol, so ? trechos(so) : ts, bs, abertos)) { tri([a, b, c], [O, O, O], cor); tri([a, c, d], [O, O, O], cor); } }
   return m;
 }
@@ -62,4 +69,4 @@ export function sols(an: Andar, sol: Sol, ts = trechos(an), bs = barreiras(an, t
   return r;
 }
 /** A janela tem luz atrás do vidro? */
-export function acesa(t: Trecho, fs: Fonte[], bs: Barreira[]) { const l = Math.hypot(t.q.x - t.p.x, t.q.y - t.p.y), nx = -(t.q.y - t.p.y) / l * .3, ny = (t.q.x - t.p.x) / l * .3, mx = (t.p.x + t.q.x) / 2, my = (t.p.y + t.q.y) / 2; return ([[t.a, -1], [t.b, 1]] as const).some(([amb, s]) => { if (!amb) return false; const c = { x: mx + nx * s, y: my + ny * s }; return fs.some(f => Math.hypot(f.x - c.x, f.y - c.y) < f.alcance * .85 && enxerga(f, c, bs)); }); }
+export function acesa(t: Trecho, fs: Fonte[], bs: Barreira[]) { const l = Math.hypot(t.q.x - t.p.x, t.q.y - t.p.y), nx = -(t.q.y - t.p.y) / l * .3, ny = (t.q.x - t.p.x) / l * .3, mx = (t.p.x + t.q.x) / 2, my = (t.p.y + t.q.y) / 2; return ([[t.a, -1], [t.b, 1]] as const).some(([amb, s]) => { if (!amb) return false; const c = { x: mx + nx * s, y: my + ny * s }; return fs.some(f0 => { const f = afastar(f0, bs); return Math.hypot(f.x - c.x, f.y - c.y) < f.alcance * .85 && enxerga(f, c, bs); }); }); }

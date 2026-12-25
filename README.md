@@ -8,6 +8,17 @@ Editor de construções em 3D para RPG de mesa: monte o prédio uma vez e tire d
 
 O mapa em andamento fica salvo só no seu navegador. Use **Salvar** para baixar o arquivo e não perder o trabalho.
 
+## Os quatro editores
+
+| Editor | Para quê |
+|---|---|
+| [Construções](https://joaopedrov0.github.io/construtor_mapas/) | Casas, castelos e cavernas por dentro, andar por andar |
+| [Cidades](https://joaopedrov0.github.io/construtor_mapas/cidade.html) | Bairros, ruas, muralhas e movimento conforme a hora, até 3 km |
+| [Regiões](https://joaopedrov0.github.io/construtor_mapas/regiao.html) | Relevo, climas, rios, estradas e lugares |
+| [Mundo](https://joaopedrov0.github.io/construtor_mapas/mundo.html) | Continentes, países e mares, em mapa ou globo |
+
+Um mapa pode guardar outro: o mundo gera regiões, a região guarda cidades e a cidade guarda construções. Tudo fica salvo no navegador; use **Salvar** para baixar o arquivo.
+
 ## Desenvolvimento
 
     npm install

@@ -2,7 +2,7 @@
 import { CATALOGO } from "./catalogo";
 import { ambienteEm, type Andar, type Captura, type Ponto } from "./modelo";
 
-import { corDaLuz } from "./luzes";
+import { afastar, barreiras, corDaLuz } from "./luzes";
 import { bloqueia, def } from "./objetos";
 import { contornoDe } from "./sombras";
 import { fresta, recorta, tapados, trechos, vazado } from "./paredes";
@@ -37,10 +37,10 @@ export function gerarUvtt(an: Andar, c: Captura, imagemBase64: string): Uvtt {
     if (t.tipo === "parede") { if (t.malha) malha.push({ o: t.p.y === t.q.y ? "h" : "v", x: Math.min(p.x, q.x), y: Math.min(p.y, q.y) }); else { const u = visao.at(-1)?.at(-1); if (u && Math.abs(u.x - p.x) + Math.abs(u.y - p.y) < 1e-3) visao.at(-1)!.push(q); else visao.push([p, q]); } }
     else portals.push({ position: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, bounds: [p, q], rotation: Math.atan2(q.y - p.y, q.x - p.x), closed: !vazado(t), freestanding: !t.malha });
   }
-  const contorno = (o: Andar["objetos"][number]) => { const k = contornoDe(o).map(rel); return [...k, k[0]]; }, perto = an.objetos.filter(o => CATALOGO[o.tipo] && o.x >= c.x && o.y >= c.y && o.x <= c.x + c.w && o.y <= c.y + c.h && (c.andar !== "externo" || !ambienteEm(an, o.x, o.y)));
+  const muros = barreiras(an), contorno = (o: Andar["objetos"][number]) => { const k = contornoDe(o).map(rel); return [...k, k[0]]; }, perto = an.objetos.filter(o => CATALOGO[o.tipo] && o.x >= c.x && o.y >= c.y && o.x <= c.x + c.w && o.y <= c.y + c.h && (c.andar !== "externo" || !ambienteEm(an, o.x, o.y)));
   return {
     format: .3, resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: c.w, y: c.h }, pixels_per_grid: c.pxPorQuadrado },
     line_of_sight: [...juntar(malha), ...visao, ...perto.filter(o => def(o).grupo === "estrutura").map(contorno)], objects_line_of_sight: perto.filter(o => def(o).grupo === "movel" && bloqueia(o)).map(contorno), portals,
-    environment: { baked_lighting: !!c.luzNoUvtt, ambient_light: "ffffffff" }, lights: c.luzNoUvtt ? [] : perto.filter(o => def(o).luz).map(o => ({ position: rel(o), range: def(o).luz! * o.escala, intensity: 1, color: "ff" + corDaLuz(o.tipo, o.cor).slice(1), shadows: true })), image: imagemBase64,
+    environment: { baked_lighting: !!c.luzNoUvtt, ambient_light: "ffffffff" }, lights: c.luzNoUvtt ? [] : perto.filter(o => def(o).luz).map(o => ({ position: rel(afastar(o, muros)), range: def(o).luz! * o.escala, intensity: 1, color: "ff" + corDaLuz(o.tipo, o.cor).slice(1), shadows: true })), image: imagemBase64,
   };
 }

@@ -25,6 +25,7 @@ const T = {
   cor: "M12 3l6 8a6 6 0 1 1-12 0z",
   busca: "M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5",
   mais: "M12 5v14M5 12h14",
+  menos: "M5 12h14",
   ponte: "M2 16c5-7 15-7 20 0M2 11v8M22 11v8M8 12v5M16 12v5",
   menu: "M4 7h16M4 12h16M4 17h16",
   baixa: "M3 10h18M5 10v9M10 10v9M15 10v9M20 10v9M3 15h18",
@@ -34,6 +35,7 @@ const T = {
   dupla: "M4 5h16v14H4zM12 5v14",
   giraE: "M4 12a8 8 0 1 0 3-6M4 3v5h5",
   lapis: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
+  globo: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9.5h17M3.5 14.5h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18",
   norte: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6l3 7H9zM12 13v4",
   deCima: "M4 8h16M7 13h10M12 21v-5M9 18l3 3 3-3",
   deLado: "M4 18h16M4 9h11M12 6l3 3-3 3M19 6v6",
@@ -48,6 +50,15 @@ const T = {
   coluna: "M7 4h10M7 20h10M9 4v16M15 4v16",
   vao: "M4 21V4h16v17M8 21V8h8v13",
   pequeno: "M8 4h8l-1 7a3 3 0 0 1-6 0zM12 14v6M8 20h8",
+  cidade: "M3 20v-8l4-3 4 3v8M11 20V8l4-4 5 4v12M3 20h18M14 12h2M14 16h2M6 15h2",
+  castelo: "M4 20V7h3v2h3V7h4v2h3V7h3v13zM10 20v-5h4v5",
+  regua: "M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l3 3M13 5l2 2",
+  hex: "M12 3l8 4.500v9L12 21l-8-4.500v-9z",
+  texto: "M5 6V4h14v2M12 4v16M9 20h6",
+  estrada: "M8 20L10 4M16 20L14 4M12 6v2M12 11v2M12 16v2",
+  pico: "M3 19l6-11 3 5 3-4 6 10zM7.500 11l1.500 1 1.500-1",
+  onda: "M3 9c3-3 6 3 9 0s6 3 9 0M3 14c3-3 6 3 9 0s6 3 9 0M3 19c3-3 6 3 9 0s6 3 9 0",
+  bandeira: "M6 21V4h11l-3 4 3 4H6",
 };
 export type NomeIcone = keyof typeof T;
 export const Icone = ({ n, t = 20 }: { n: NomeIcone; t?: number }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={T[n]} /></svg>;

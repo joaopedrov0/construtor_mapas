@@ -8,7 +8,7 @@
   {"id": "xadrez_azul", "nome": "Xadrez azul", "usos": ["piso"], "tamanho": 3},
   {"id": "terracota", "nome": "Terracota", "usos": ["piso"], "tamanho": 2.08},
   {"id": "marmore", "nome": "Mármore", "usos": ["piso"], "papel": "marmore", "tamanho": 1.5},
-  {"id": "calcamento", "nome": "Calçamento", "usos": ["piso", "terreno"], "tamanho": 2},
+  {"id": "calcamento", "nome": "Calçamento", "usos": ["piso", "terreno"], "tamanho": 8},
   {"id": "terra", "nome": "Terra", "usos": ["piso", "terreno"], "papel": "terra", "tamanho": 2.07},
   {"id": "tapete", "nome": "Tapete", "usos": ["piso"], "papel": "tapete", "tamanho": 0.6},
   {"id": "castelo", "nome": "Pedra de castelo", "usos": ["parede"], "papel": "pedra", "tamanho": 4},

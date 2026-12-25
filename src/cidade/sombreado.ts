@@ -1,0 +1,65 @@
+/** Chão, água, casas e gente da cidade, pintados na placa de vídeo. Unidades em metros. */
+export const COMUM = /* glsl */`
+uniform highp sampler2D uAlt; uniform sampler2D uDados, uRuas, uLuzes, uMov, uGrama, uTerra, uCalca, uRocha; uniform sampler2D uB; uniform vec4 uPesos, uPincel; uniform vec3 uCores[41]; uniform float uLado, uNoite, uCalor, uAcesas, uTempo, uTraco, uMostra, uAlvo, uPessoa; uniform vec2 uGrade;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float fb(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += vn(p)*a; a *= .5; p = mat2(1.62,1.18,-1.18,1.62)*p + 7.3; } return s/.94; }
+vec3 C(float r, float g, float b){ return pow(vec3(r,g,b)/255., vec3(2.2)); }
+float alturaEm(vec2 p){ vec2 q = clamp(p/uLado, 0., 1.)*512., f = fract(q); ivec2 i = ivec2(q), m = ivec2(512); return mix(mix(texelFetch(uAlt, i, 0).r, texelFetch(uAlt, min(i+ivec2(1,0), m), 0).r, f.x), mix(texelFetch(uAlt, min(i+ivec2(0,1), m), 0).r, texelFetch(uAlt, min(i+ivec2(1,1), m), 0).r, f.x), f.y); }
+float movimento(vec2 p){ return dot(texture2D(uMov, p/uLado), uPesos); }
+/* camada de movimento: azul quase vazio, verde, amarelo, vermelho lotado */
+vec3 calor(vec3 c, vec2 p, float f){ if(uCalor < .5) return c; float v = movimento(p); vec3 k = v < .33 ? mix(C(40.,84.,170.), C(48.,160.,120.), v/.33) : v < .66 ? mix(C(48.,160.,120.), C(240.,200.,60.), (v-.33)/.33) : mix(C(240.,200.,60.), C(214.,48.,36.), (v-.66)/.34); return mix(c, k*(.35+dot(c, vec3(.9))), f*smoothstep(.015, .09, v)); }
+vec3 lampiao(vec2 p){ return vec3(1., .56, .22)*texture2D(uLuzes, vec2(p.x, uLado-p.y)/uLado).r*uNoite; }
+`;
+const SOVERT = COMUM.replace(/float h21[\s\S]*?(?=float alturaEm)/, "").replace(/\/\* camada[\s\S]*/, "");
+export const VERT_CHAO = { cabeca: SOVERT + "varying vec2 vP; varying float vH; varying vec3 vNm;\n", normal: /* glsl */`
+ivec2 nq = ivec2(position.xz*512.+.5), nm = ivec2(512), nz = ivec2(0); float ne = texelFetch(uAlt, max(nq-ivec2(1,0), nz), 0).r-texelFetch(uAlt, min(nq+ivec2(1,0), nm), 0).r, nn = texelFetch(uAlt, max(nq-ivec2(0,1), nz), 0).r-texelFetch(uAlt, min(nq+ivec2(0,1), nm), 0).r;
+vec3 objectNormal = normalize(vec3(ne, 2.*uLado/512., nn)); vNm = objectNormal;`, corpo: `float hv = texelFetch(uAlt, ivec2(position.xz*512.+.5), 0).r; vec3 transformed = vec3(position.x*uLado, hv, position.z*uLado); vP = transformed.xz; vH = hv;` };
+const MARCAS = /* glsl */`
+{ float px = max(length(dFdx(p)), length(dFdy(p)))*uTraco;
+  if(uMostra > .5 || uAlvo > .5){ vec2 q = p/uLado*512.+.5+(vec2(vn(p*.3), vn(p*.3+9.))-.5)*1.4; int k = int(texelFetch(uB, ivec2(clamp(q, vec2(0.), vec2(512.))), 0).r*255.+.5); float beira = 0.; for(int i=0;i<4;i++){ vec2 d = i == 0 ? vec2(1,0) : i == 1 ? vec2(-1,0) : i == 2 ? vec2(0,1) : vec2(0,-1); if(int(texelFetch(uB, ivec2(clamp(q+d*max(.7, px*512./uLado*1.5), vec2(0.), vec2(512.))), 0).r*255.+.5) != k) beira = 1.; }
+    if(k > 0){ vec3 ck = uCores[min(k, 40)]; bool meu = abs(float(k)-uAlvo) < .5; cor = mix(cor, ck*(.5+dot(cor, vec3(1.))), uMostra*.42+(meu ? .3 : 0.)); if(uMostra > .5 || meu) cor = mix(cor, meu ? vec3(1.,.55,.06) : ck*1.3, beira*.85); } }
+  if(uGrade.x > .5){ float d; vec2 q = p/uGrade.y; if(uGrade.x < 1.5){ vec2 s = vec2(1., 1.7320508), a = mod(q, s)-s*.5, b = mod(q-s*.5, s)-s*.5, g = abs(dot(a,a) < dot(b,b) ? a : b); d = .5-max(g.x, dot(g, vec2(.5, .8660254))); } else { vec2 g = abs(fract(q)-.5); d = .5-max(g.x, g.y); } cor = mix(cor, cor*.2, (1.-smoothstep(px*.55, px*1.5, d*uGrade.y))*.6); }
+  if(uPincel.w > 0.){ float d = abs(length(p-uPincel.xy)-uPincel.z); cor = mix(cor, vec3(1.), (1.-smoothstep(px, px*2.2, d))*.9); } }`;
+export const COR_CHAO = /* glsl */`
+vec2 p = vP; vec4 dd = texture2D(uDados, p/uLado*(512./513.)+.5/513.), tr = texture2D(uRuas, vec2(p.x, uLado-p.y)/uLado); float g1 = fb(p*.012), g2 = fb(p*.06+9.), g3 = fb(p*.4+3.), iny = 1.-vNm.y;
+float dg = dot(texture2D(uGrama, p/9.).rgb, vec3(.333))/.075, dt = dot(texture2D(uTerra, p/6.).rgb, vec3(.333))/.14, dr = dot(texture2D(uRocha, p/14.).rgb, vec3(.333))/.19; vec3 pedra = texture2D(uCalca, p/5.).rgb;
+vec3 cor = mix(C(92.,106.,60.), C(122.,122.,74.), smoothstep(.2,.8,g1)); cor = mix(cor, C(74.,92.,50.), smoothstep(.35,.9,g2)*.55); cor *= .6+.4*min(dg, 2.);
+vec2 lote = p*.016+vec2(fb(p*.008), fb(p*.008+4.))*.7, li = floor(lote), lf = fract(lote); float lh = h21(li), rl = lh > .5 ? lf.x : lf.y; vec3 campo = lh < .3 ? C(186.,164.,98.) : lh < .55 ? C(116.,132.,66.) : lh < .8 ? C(138.,112.,78.) : C(96.,118.,60.); campo *= .86+.2*sin(rl*190.); campo = mix(C(82.,96.,48.), campo, smoothstep(.0,.05,min(min(lf.x,1.-lf.x),min(lf.y,1.-lf.y)))); cor = mix(cor, campo, smoothstep(.35,.6,dd.g+(g3-.5)*.15));
+cor = mix(cor, C(62.,74.,38.)*(.7+.5*g3), smoothstep(.3,.7,dd.r)*.7);
+vec3 barro = mix(C(146.,124.,94.), C(122.,102.,76.), g2)*(.6+.4*min(dt, 2.)), calca = pedra*mix(vec3(1.15,1.08,.98), vec3(.9), g2);
+float urb = smoothstep(.3,.7,dd.b+(g3-.5)*.35); cor = mix(cor, mix(barro, cor, smoothstep(.5,.75,g2)*.55), urb*.85); cor = mix(cor, calca*.95, urb*smoothstep(.55,.8,dd.a+(g3-.5)*.2));
+float roc = smoothstep(.16,.3,iny+(g3-.5)*.1); cor = mix(cor, mix(C(132.,122.,108.), C(104.,98.,92.), g1)*(.4+.6*dr), roc);
+float praia = (1.-smoothstep(.5, 1.5, vH+(g3-.5)*.9))*(1.-urb*.7); cor = mix(cor, C(204.,186.,146.)*(.8+.2*dt), praia); cor = mix(cor, C(104.,96.,78.), smoothstep(.1, -1.6, vH));
+cor = mix(cor, barro*1.06, smoothstep(.3,.7,tr.g)); cor = mix(cor, calca*1.15, smoothstep(.3,.7,tr.r)); cor *= 1.-.3*smoothstep(.05,.5,tr.b)*(1.-smoothstep(.5,.95,tr.b));
+cor = calor(cor, p, .62); vec3 brilho = lampiao(p)*(cor*1.7+.004); ${MARCAS}`;
+export const COR_AGUA = /* glsl */`
+vec2 p = vP; float fundo = -alturaEm(p); if(fundo < -1.2) discard; float on = fb(p*.05+uTempo*.02), raso = exp(-max(fundo,0.)/1.4); vec3 cor = mix(C(26.,62.,84.), C(44.,92.,104.), exp(-max(fundo,0.)/4.)); cor = mix(cor, C(92.,140.,130.), raso*.7); cor *= .9+.2*on;
+float esp = smoothstep(.55, .1, fundo+(vn(p*.6)-.5)*.5)*smoothstep(-.05,.05,fundo); cor = mix(cor, vec3(.75,.8,.78), esp*.45); float veu = max(smoothstep(-.02, .9, fundo)*.95, esp*.5); vec3 brilho = lampiao(p)*(.05+.12*vn(p*vec2(.5,2.)+uTempo*.3)); ${MARCAS}`;
+
+// ---- casas: uma caixa e um telhado repetidos; janelas, vigas e telhas são desenhadas aqui
+export const CASA_V = { cabeca: "attribute vec4 iTam, iSor; attribute vec3 iPar; attribute float aTopo; varying vec3 vL, vNl, vPar; varying vec4 vTam, vSor; varying vec2 vQ;\n", corpo: /* glsl */`
+vec3 transformed = position; if(abs(aTopo) > .5) transformed.x = aTopo*max(.02, .5-iSor.w*.5*iTam.z/iTam.x); vL = transformed; vNl = normal; vTam = iTam; vSor = iSor; vPar = iPar; vQ = (instanceMatrix*vec4(transformed, 1.)).xz;` };
+const CASA_F = "varying vec3 vL, vNl, vPar; varying vec4 vTam, vSor; varying vec2 vQ;\n"; export const FRAG_CASA = COMUM + CASA_F;
+export const COR_PAREDE = /* glsl */`
+bool lado = abs(vNl.x) > .5; float L = lado ? vTam.z : vTam.x, a = (lado ? vL.z : vL.x)*L, y = vL.y*vTam.y-vTam.w, px = max(length(dFdx(vL*vTam.xyz)), length(dFdy(vL*vTam.xyz))), nit = 1.-smoothstep(.16, .5, px), tipo = vSor.y, an = floor(y/2.9), yy = y-an*2.9, n = max(1., floor(L/2.3)), u = (a/L+.5)*n, ci = floor(u), cx = (u-ci-.5)*L/n;
+vec3 cor = vPar*(.86+.2*vn(vec2(a, y)*1.3+vSor.x*50.)); cor *= mix(.72, 1., smoothstep(-.6, 1.4, y)); if(y < 0.) cor = C(116.,108.,98.)*(.8+.3*vn(vec2(a,y)*2.));
+bool vig = tipo < 1.5 || tipo > 2.5 && tipo < 3.5; float e = .11, viga = 0.; if(vig && vSor.x < .72 && y > 0.){ viga = max(viga, step(abs(abs(a)-L*.5), e*1.3)); viga = max(viga, step(min(yy, 2.9-yy), e*.8)*step(.5, y)); viga = max(viga, step(abs(abs(cx)-L/n*.5), e*.55)*step(2.9, y)); viga = max(viga, step(abs(abs(cx)-(yy-.2)*.42), e*.5)*step(yy, 1.)*step(2.9, y)); } cor = mix(cor, C(72.,50.,34.), viga*nit);
+bool porta = !lado && vNl.z > .5 && abs(ci-floor(n*.5)) < .5 && an < .5; float jl = porta ? .55 : .42, ja = porta ? 0. : .95, jt = porta ? 2.05 : 2.05; float jan = step(abs(cx), jl)*step(ja, yy)*step(yy, jt)*step(0., y)*step(an, vSor.z-.5)*(porta ? 1. : step(.16, h21(vec2(ci, an)+vSor.x*31.+(lado ? 7. : 0.)+vNl.x*3.+vNl.z))), mold = step(abs(cx), jl+.12)*step(ja-.12, yy)*step(yy, jt+.12)*step(0., y)*step(an, vSor.z-.5);
+cor = mix(cor, C(84.,62.,44.), mold*(jan > .5 ? 1. : 0.)*nit); cor = mix(cor, porta ? C(74.,48.,30.) : C(44.,52.,58.), jan*max(nit, .35));
+float acesa = jan*(porta ? 0. : 1.)*step(h21(vec2(ci+an*7., vSor.x*97.+(lado ? 3. : 0.)+vNl.x+vNl.z*2.)), uAcesas)*uNoite; float cruz = max(step(abs(cx), .035), step(abs(yy-1.5), .035))*nit;
+cor = calor(cor, vQ, .3); vec3 brilho = vec3(1., .58, .22)*acesa*(1.-cruz)*mix(4.5, 1.05, nit)+lampiao(vQ+vec2(0.))*cor*1.5*exp(-max(y, 0.)*.22);`;
+export const COR_TELHADO = /* glsl */`
+float px = max(length(dFdx(vL*vTam.xyz)), length(dFdy(vL*vTam.xyz))), nit = 1.-smoothstep(.12, .4, px); vec3 nt = vNl; bool oit = abs(nt.x) > .9 && vSor.w < .1; float desce = (1.-vL.y)*length(vec2(vTam.y, vTam.z*.5)), a = abs(nt.x) > .9 ? vL.z*vTam.z : vL.x*vTam.x, palha = step(2.5, vSor.y)*step(vSor.y, 3.5)*step(vSor.x, .45);
+vec3 cor = diffuse*vColor.rgb; float fil = fract(desce/.42), col = fract(a/.34+floor(desce/.42)*.5); float tom = h21(floor(vec2(a/.34+floor(desce/.42)*.5, desce/.42))+vSor.x*13.); cor *= mix(1., (.78+.34*tom)*(1.-.42*smoothstep(.72,1.,fil))*(1.-.2*step(.9,col)), nit*(1.-palha)); cor *= .84+.3*vn(vec2(a, desce)*.7+vSor.x*40.); if(palha > .5) cor *= .8+.35*vn(vec2(a*7., desce*.8));
+if(oit) cor = vPar*(.8+.2*vn(vec2(a, desce)*2.)); cor = mix(cor, cor*.6, step(.965, vL.y)*nit*.7); cor = mix(vec3(dot(cor, vec3(.33))), cor, .72)*.88; cor = calor(cor, vQ, .3); vec3 brilho = lampiao(vQ)*cor*.12;`;
+
+// ---- gente
+export const GENTE_V = { cabeca: SOVERT + `attribute vec4 iAnda; attribute vec2 iQuem; attribute float aLuz; varying float vLuz, vY; varying vec2 vQ;\n`, corpo: /* glsl */`
+float va = length(iAnda.zw), fase = uTempo*(.9+iQuem.y*.5)/max(va, 1.)+iQuem.y*7., tri = abs(fract(fase*.5)*2.-1.)*2.-1., sent = fract(fase*.5) < .5 ? -1. : 1.; vec2 lugar = iAnda.xy+iAnda.zw*tri*.5, dir = iAnda.zw/max(va, .01)*sent; float chao = alturaEm(lugar); chao = chao < 1.1 ? max(chao, 1.75) : chao;
+float some = step(iQuem.x, movimento(iAnda.xy)*1.04), leva = step(iQuem.y, .3)*step(.3, uNoite), tam = uPessoa*(.9+.2*fract(iQuem.y*17.))*some; if(aLuz > .5) tam *= leva; vec3 v = position*tam; float pula = abs(sin(uTempo*7.+iQuem.y*40.))*.035*tam;
+vec3 transformed = vec3(lugar.x+dir.y*v.x+dir.x*v.z, chao+v.y+pula, lugar.y-dir.x*v.x+dir.y*v.z); vLuz = aLuz; vY = position.y; vQ = lugar;` };
+export const COR_GENTE = /* glsl */`
+vec3 cor = vY > .8 ? C(198.,150.,118.) : vColor.rgb*(.75+.3*vY); vec3 brilho = vLuz > .5 ? vec3(1.6,.9,.35) : lampiao(vQ)*cor*2.;`;
+export const FRAG_GENTE = COMUM + "varying float vLuz, vY; varying vec2 vQ;\n";
+export const LADO_F = COMUM + `varying vec3 vQ; varying float vT; uniform vec3 uLuzLado; void main(){ float s = vQ.x+vQ.z, y = vQ.y, f = fb(vec2(s*.025, y*.15)); vec3 c = mix(C(92.,72.,54.), C(58.,50.,45.), smoothstep(-2., -22., y-vT+f*9.)); c *= .75+.45*fb(vec2(s*.08, y*.7+f*3.)); if(vQ.y > vT) c = mix(C(24.,58.,80.), C(60.,120.,134.), smoothstep(-8., 0., y)); gl_FragColor = vec4(c*uLuzLado, 1.); }`;

@@ -181,6 +181,10 @@ function montarParte(p: Projeto, i: number, o: Opcoes): Baldes {
       porQuadrado(f, (v, x, y) => { if (chave(x, y) in cima || vazado(x, y)) return; g.chapa(v, t + (toca(x, y) ? .002 : LAJE), true, lt); g.chapa(v, t - .02, false, lt); });
       for (const [j, q] of f.pontos.entries()) { const r = f.pontos[(j + 1) % f.pontos.length], mx = (q.x + r.x) / 2, my = (q.y + r.y) / 2; if (chave(Math.floor(mx), Math.floor(my)) in cima || toca(Math.floor(mx), Math.floor(my))) continue; g.parede(q, r, 0, Math.hypot(r.x - q.x, r.y - q.y) * Q, -b, b, t - .02, t + LAJE, 1, lt); }
     }
+    // forro: fecha o cômodo por baixo do telhado, para quem olha de baixo ou pela janela
+    const forro = pega(B, real ? "obj:realista/madeira_obj" : "obj:madeira"); forro.tom = [.8, .74, .68]; const cobre = (a: string) => !amb.get(a)?.aberto;
+    for (const k in an.celulas) { const a = an.celulas[k], [x, y] = lerChave(k); if (k in cima || !cobre(a) || vazado(x, y)) continue; const h = tDe(a) - .024; forro.quad([[x * Q, h, y * Q], [(x + 1) * Q, h, y * Q], [(x + 1) * Q, h, (y + 1) * Q], [x * Q, h, (y + 1) * Q]], [0, -1, 0], lt); }
+    for (const f of an.formas) if (f.amb && cobre(f.amb)) porQuadrado(f, (v, x, y) => { if (!(chave(x, y) in cima) && !vazado(x, y)) forro.chapa(v, tDe(f.amb!) - .024, false, lt); });
     const s = superficie(g); lembra(p, i, s); if (p.noTelhado?.some(q => andarDoTelhado(p, q.x, q.y) === i)) desenhaNoTelhado(p, i, s, { telha: g, parede: a => face(a), liso: tom => { const c = pega(B, "obj:liso"); c.tom = tom; return c; }, vidro: pega(B, "vidro:aceso"), luz: lt, noite: !!o.acesa });
   }
   return B;

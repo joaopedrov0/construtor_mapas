@@ -1,7 +1,7 @@
 /** Várias peças de uma vez: espalhadas em uma área ou encostadas ao longo de uma linha. */
 import { def, metade } from "./objetos";
 import { ambienteEm, novoId, QUADRADO as Q, type Objeto, type Ponto, type Projeto, type Ret } from "./modelo";
-import { projeta } from "./paredes";
+import { noCaminho } from "./caminhos";
 
 export const LIMITE = 600;
 const sorteio = (s: number) => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -11,7 +11,7 @@ const nova = (tipo: string, p: Ponto, giro: number, r: () => number): Objeto => 
 /** Pode ficar ali? Do lado de fora, longe das construções e dos caminhos; dentro, só onde há piso. */
 function livre(p: Projeto, i: number, q: Ponto, tipo: string): boolean {
   const an = p.andares[i], jardim = def({ tipo } as Objeto).grupo === "jardim", dentro = (x: number, y: number) => { const a = ambienteEm(an, x, y); return a !== undefined && (!jardim || !p.ambientes.find(k => k.id === a)?.aberto); };
-  if (jardim && !i) { for (const [a, b] of [[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]]) if (dentro(q.x + a, q.y + b)) return false; for (const c of p.caminhos ?? []) for (let k = 1; k < c.pontos.length; k++) if (projeta(c.pontos[k - 1], c.pontos[k], q).d < c.largura / 2 + .35) return false; return true; }
+  if (jardim && !i) { for (const [a, b] of [[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]]) if (dentro(q.x + a, q.y + b)) return false; return !p.caminhos?.some(c => noCaminho(c, q, .35)); }
   return i ? ambienteEm(an, q.x, q.y) !== undefined : true;
 }
 export function espalhar(p: Projeto, i: number, r: Ret, tipo: string, densidade: number, semente: number, giro = 0): Objeto[] {

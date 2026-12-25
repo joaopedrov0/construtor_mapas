@@ -57,21 +57,23 @@ const URLS = Object.entries(import.meta.glob<string>("/conjuntos/*/*.glb", { que
 const aCaminho = (): Def => ({ ...ausente(), nome: "Carregando…", montar: () => {} });
 for (const t of [...URLS.map(q => q.tipo), ...Object.keys(CONSTRUIDAS)]) CATALOGO[t] = aCaminho();
 let abertos = 0;
+/** Quantas das peças que o mapa usa já chegaram. */
+export const andamento = { feitas: 0, total: 0 };
 /** Ainda há peças chegando? A bandeja avisa enquanto isso. */
 export const chegando = () => abertos > 0;
 /** Lê as peças que faltam de um estilo ("todos" = de qualquer um). Sem estilo definido, a peça serve a todos. As que o projeto usa vêm antes, para o mapa aparecer logo. */
-export async function carregarEstilo(e: Estilo | "todos", p?: Projeto): Promise<string[]> {
-  const erros: string[] = [], usa = new Set(p?.andares.flatMap(a => a.objetos.map(o => o.tipo))), l = URLS.filter(q => !lidos.has(q.tipo) && (e === "todos" || !q.estilo || q.estilo === e || usa.has(q.tipo))), c = Object.entries(CONSTRUIDAS).filter(([t, d]) => !lidos.has(t) && (usa.has(t) || (!SUPERADAS.has(t) && (e === "todos" || d.estilo === e)))); if (!l.length && !c.length) return erros;
+export async function carregarEstilo(e: Estilo | "todos", p?: Projeto, /** o que o projeto usa já chegou */ aoUsar?: () => void): Promise<string[]> {
+  const erros: string[] = [], usa = new Set(p?.andares.flatMap(a => a.objetos.map(o => o.tipo))), l = URLS.filter(q => !lidos.has(q.tipo) && (e === "todos" || !q.estilo || q.estilo === e || usa.has(q.tipo))), c = Object.entries(CONSTRUIDAS).filter(([t, d]) => !lidos.has(t) && (usa.has(t) || (!SUPERADAS.has(t) && (e === "todos" || d.estilo === e)))); if (!l.length && !c.length) { aoUsar?.(); return erros; }
   for (const q of l) lidos.add(q.tipo); for (const [t] of c) lidos.add(t);
   const ler = async (l: typeof URLS, c: [string, Def][]) => { if (!l.length && !c.length) return;
-  await Promise.all(l.map(async ({ tipo, conjunto, arquivo, u, estilo }) => { try { const r = await fetch(u); if (!r.ok) throw new Error("não foi encontrado"); const b = await lerGlb(await r.arrayBuffer()), f = FICHAS[conjunto]?.[arquivo]; instalar(tipo, b, { ...sugerir(b, nomeDe(arquivo), conjunto, f?.escala), estilo, ...f }); } catch (x) { lidos.delete(tipo); CATALOGO[tipo] = ausente(); esquecer(tipo); erros.push(`${conjunto}/${arquivo}: ${(x as Error).message}.`); } }));
+  await Promise.all(l.map(async ({ tipo, conjunto, arquivo, u, estilo }) => { try { const r = await fetch(u); if (!r.ok) throw new Error("não foi encontrado"); const b = await lerGlb(await r.arrayBuffer()), f = FICHAS[conjunto]?.[arquivo]; instalar(tipo, b, { ...sugerir(b, nomeDe(arquivo), conjunto, f?.escala), estilo, ...f }); } catch (x) { lidos.delete(tipo); CATALOGO[tipo] = ausente(); esquecer(tipo); erros.push(`${conjunto}/${arquivo}: ${(x as Error).message}.`); } andamento.feitas++; }));
   if (c.length) { for (const [, d] of c) for (const k of montarObjeto({ tipo: d.papel! }, 3, "realista").keys()) material(k); await prontas(); for (const [t, d] of c) { CATALOGO[t] = d; esquecer(t); } }
   };
-  abertos++; avisar(); try { const ja = l.filter(q => usa.has(q.tipo)), cj = c.filter(([t]) => usa.has(t)); if (ja.length || cj.length) { await ler(ja, cj); avisar(); } await ler(l.filter(q => !usa.has(q.tipo)), c.filter(([t]) => !usa.has(t))); } finally { abertos--; avisar(); } return erros;
+  abertos++; avisar(); try { const ja = l.filter(q => usa.has(q.tipo)), cj = c.filter(([t]) => usa.has(t)); if (ja.length || cj.length) { andamento.feitas = 0; andamento.total = ja.length; await ler(ja, cj); avisar(); } aoUsar?.(); await ler(l.filter(q => !usa.has(q.tipo)), c.filter(([t]) => !usa.has(t))); } finally { abertos--; avisar(); } return erros;
 }
 /** Peças guardadas neste navegador, mais os conjuntos que o projeto precisa. */
-export async function carregar(p: Projeto): Promise<string[]> {
+export async function carregar(p: Projeto, aoUsar?: () => void): Promise<string[]> {
   const erros: string[] = [];
   try { for (const g of await noBanco<Guardada[]>("readonly", s => s.getAll())) try { instalar(g.tipo, await lerGlb(g.dados), g.ajustes, g.dados); } catch (e) { erros.push(`${g.ajustes.nome}: ${(e as Error).message}.`); } } catch { erros.push("O navegador não deixou abrir as peças guardadas."); }
-  avisar(); erros.push(...await carregarEstilo(estiloDe(p), p)); return erros;
+  avisar(); erros.push(...await carregarEstilo(estiloDe(p), p, aoUsar)); return erros;
 }

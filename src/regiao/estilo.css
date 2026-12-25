@@ -1,0 +1,6 @@
+.app > .cima { pointer-events: none; }
+.regiao .fila button { height: 72px; } .regiao .fila button i { width: 30px; height: 30px; border-radius: 8px; }
+.regiao .controles { margin-top: 8px; } .notas { width: 100%; min-height: 76px; resize: vertical; font: inherit; color: inherit; background: var(--campo); border: 1px solid var(--lin); border-radius: 7px; padding: 7px 9px; }
+.regiao .escala { position: absolute; left: 20px; bottom: 24px; margin: 0; font-size: 13px; padding: 5px 10px; pointer-events: none; } .regiao .escala i { display: block; height: 5px; margin-top: 4px; border: 1.5px solid var(--tx); border-top: 0; }
+@media (max-width: 1240px) { .regiao .escala { top: 86px; bottom: auto; } }
+@media (max-width: 1000px) { .regiao header > span { display: none; } }

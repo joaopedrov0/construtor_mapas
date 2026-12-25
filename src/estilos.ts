@@ -26,7 +26,7 @@ for (const [c, f] of Object.entries(FICHAS)) if (f._conjunto?.estilo === "realis
 /** Peças construídas que já têm um modelo melhor no conjunto. Só são lidas se um mapa ainda as usar. */
 export const SUPERADAS = new Set(Object.entries(CONSTRUIDAS).filter(([t, d]) => REAL.get(d.papel!) !== t).map(([t]) => t));
 /** Mapas feitos antes de existir o modelo melhor passam a usá-lo, menos as peças que foram pintadas. */
-export function atualizar(p: Projeto): Projeto { const velha = (o: { tipo: string; cor?: string }) => SUPERADAS.has(o.tipo) && !o.cor; return p.andares.some(a => a.objetos.some(velha)) ? { ...p, andares: p.andares.map(a => ({ ...a, objetos: a.objetos.map(o => velha(o) ? { ...o, tipo: REAL.get(CONSTRUIDAS[o.tipo].papel!)! } : o) })) } : p; }
+export function atualizar(p: Projeto): Projeto { const velha = (o: { tipo: string; cor?: string }) => SUPERADAS.has(o.tipo) && (!o.cor || daFicha(REAL.get(CONSTRUIDAS[o.tipo].papel!)!)?.pinta === "cor"); return p.andares.some(a => a.objetos.some(velha)) ? { ...p, andares: p.andares.map(a => ({ ...a, objetos: a.objetos.map(o => velha(o) ? { ...o, tipo: REAL.get(CONSTRUIDAS[o.tipo].papel!)! } : o) })) } : p; }
 /** A mesma peça no outro estilo; sem equivalente, devolve a própria. */
 export function peca(t: string, e: Estilo) { const de = estiloPeca(t), k = papel(t); if (!de || de === e || !k) return t; return (e === "realista" ? REAL.get(k) : k in CATALOGO ? k : undefined) ?? t; }
 export function mat(uso: Uso, id: string, e: Estilo) { if (estiloMat(id) === e) return id; if (e === "estilizado") return REAIS.get(id)?.papel ?? id; return [...REAIS].find(([, m]) => m.papel === id && m.usos.includes(uso))?.[0] ?? id; }

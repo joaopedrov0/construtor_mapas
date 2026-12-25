@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cabe, celulasEscada, dobrada, ingreme, lance, precisa, subtrai, vaos } from "../src/escadas";
+import { atravessa, cabe, celulasEscada, dobrada, ingreme, lance, precisa, subtrai, vaos } from "../src/escadas";
 import { montarAndar, rodape } from "../src/geometria";
 import { barreiras } from "../src/luzes";
 import { apagarArea, arestasDe, cercar, circulo, dentro, escadaReta, mudarAresta, nivelar, nivelEm, novoAndar, novoProjeto, pintar, validar, type Andar, type Escada, type Projeto } from "../src/modelo";
@@ -37,3 +37,17 @@ test.each(["realista", "estilizado"] as const)("malhas válidas com tudo junto: 
 });
 test("o vão da escada não deixa lascas de piso", () => { for (const cantos of ["curva", "patamar"] as const) for (const largura of [1, 1.5, 2]) for (const fim of [[3.5, 3.5], [4, 1.5], [3.25, 6]] as [number, number][]) { const v = vaos(proj({ ...sala(), escadas: [esc([[1.5, 9], [1.5, 3.5], fim], { cantos, largura })] }, sala()), 1); let erro = 0; for (const k of v.cel) { const [x, y] = k.split(",").map(Number), sobra = subtrai([{ x, y }, { x: x + 1, y }, { x: x + 1, y: y + 1 }, { x, y: y + 1 }], v.furos); for (let i = .037; i < 1; i += .05) for (let j = .029; j < 1; j += .05) if (v.furos.some(f => dentro(f, x + i, y + j)) === sobra.some(f => dentro(f, x + i, y + j))) erro++; } expect(erro, `${cantos} ${largura} ${fim}`).toBeLessThanOrEqual(1); } });
 test("caminho que volta sobre si mesmo é recusado", () => { expect(dobrada(esc([[1, 5], [6, 5], [2, 5.2]]))).toBe(true); expect(dobrada(esc([[1, 5], [6, 5], [6, 1]]))).toBe(false); });
+
+test("avisa quando a escada atravessa uma parede", () => {
+  const parede = (a: Andar, tipo: "parede" | "porta" | "janela" | "baixa" | "aberto", y0 = 4, y1 = 8) => { for (let y = y0; y < y1; y++) a = tipo === "parede" ? mudarAresta(a, `v,5,${y}`, tipo) : mudarAresta(mudarAresta(a, `v,5,${y}`, "parede"), `v,5,${y}`, tipo); return a; }, e = esc([[1, 6], [9, 6]]);
+  expect(atravessa(e, sala())).toBeUndefined(); expect(atravessa(e, parede(sala(), "parede"))).toBe("aqui"); expect(atravessa(e, parede(sala(), "janela"))).toBe("aqui"); expect(atravessa(e, parede(sala(), "porta"))).toBeUndefined(); expect(atravessa(e, parede(sala(), "aberto"))).toBeUndefined();
+  // parede baixa: só atrapalha onde a escada ainda está baixa
+  expect(atravessa(esc([[4, 6], [12, 6]]), parede(sala(), "baixa"))).toBe("aqui"); expect(atravessa(esc([[11.9, 6], [4.1, 6]]), parede(sala(), "baixa"))).toBeUndefined();
+  // encostada, de um lado ou do outro, na largura toda do quadrado
+  for (const x of [4.5, 5.5]) expect(atravessa(esc([[x, 10], [x, 2]]), parede(sala(), "parede", 0, 12))).toBeUndefined(); expect(atravessa(esc([[5.1, 10], [5.1, 2]]), parede(sala(), "parede", 0, 12))).toBe("aqui"); expect(atravessa(esc([[5, 6], [9, 6]]), parede(sala(), "parede"))).toBeUndefined();
+  for (const cantos of ["patamar", "curva"] as const) expect(atravessa(esc([[2, 2], [2, 6], [8, 6]], { cantos }), parede(sala(), "parede"))).toBe("aqui"); expect(atravessa(esc([[5, 6], [6.5, 6]], { caracol: 1 }), parede(sala(), "parede"))).toBe("aqui"); expect(atravessa(esc([[3, 6], [4.5, 6]], { caracol: 1 }), parede(sala(), "parede"))).toBeUndefined();
+});
+test("avisa quando a escada sai embaixo de uma parede do andar de cima", () => {
+  const e = esc([[1, 6], [9, 6]]), em = (x: number) => { let a = sala(); for (let y = 4; y < 8; y++) a = mudarAresta(a, `v,${x},${y}`, "parede"); return a; };
+  expect(atravessa(e, sala(), sala())).toBeUndefined(); expect(atravessa(e, sala(), em(8))).toBe("acima"); expect(atravessa(e, sala(), em(2))).toBeUndefined(); expect(atravessa({ ...e, ate: 1 }, sala(), em(8))).toBeUndefined(); expect(atravessa(e, em(4), em(8))).toBe("aqui");
+});

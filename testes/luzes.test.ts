@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { CATALOGO } from "../src/catalogo";
 import { torre } from "../src/exemplo";
-import { acesa, barreiras, enxerga, fontes, mapaDeLuz, sols, visivel } from "../src/luzes";
+import { acesa, afastar, barreiras, enxerga, fontes, mapaDeLuz, sols, visivel } from "../src/luzes";
 import { celulasRet, mudarAresta, novoAndar, novoProjeto, pintar, SOL, validar, type Objeto, type Ponto } from "../src/modelo";
 import { trechos } from "../src/paredes";
 import { contornoDe, LADO, mascara } from "../src/sombras";
@@ -29,3 +29,10 @@ test("sombra da cadeira segue os pés, e a do prato é redonda", () => {
 test("contorno convexo acompanha giro e posição", () => { const c = contornoDe(ob("estante", 5, 5, 90)), x = c.map(p => p.x), y = c.map(p => p.y); expect(Math.max(...x) - Math.min(...x)).toBeCloseTo(.4 / 1.5, 2); expect(Math.max(...y) - Math.min(...y)).toBeCloseTo(1.45 / 1.5, 2); });
 test("uvtt com luz pintada não repete as luzes", () => { const p = torre(), c = p.capturas[1], a = gerarUvtt(p.andares[0], c, ""), b = gerarUvtt(p.andares[0], { ...c, luzNoUvtt: true }, ""); expect(a.lights.length).toBe(9); expect(a.environment.baked_lighting).toBe(false); expect(b.lights).toEqual([]); expect(b.environment.baked_lighting).toBe(true); expect(a.lights.every(l => /^ff[0-9a-f]{6}$/.test(l.color))).toBe(true); });
 test("projeto salvo antes da iluminação abre de dia", () => { const p = JSON.parse(JSON.stringify(novoProjeto())); p.sol = { ligado: false, azimute: 10, elevacao: 20 }; expect(validar(p).sol).toEqual({ ...SOL, ligado: false, azimute: 10, elevacao: 20 }); });
+
+test("luz bem na linha da parede ilumina um lado só: o da frente da peça", () => {
+  const duas = pintar(sala(), celulasRet({ x: 6, y: 0, w: 6, h: 6 }), "b"), bs = barreiras(duas), v = (x: number, giro: number) => { const f = afastar({ x, y: 3.2, giro }, bs); return [enxerga(f, { x: 4, y: 3 }, bs), enxerga(f, { x: 8, y: 3 }, bs)]; };
+  expect(v(6, 90)).toEqual([true, false]); expect(v(6, 270)).toEqual([false, true]); for (const g of [0, 45, 180]) expect(v(6, g).filter(Boolean)).toHaveLength(1); expect(v(5.95, 270)).toEqual([true, false]); expect(v(6.05, 90)).toEqual([false, true]);
+  const longe = { x: 3, y: 3, giro: 0 }; expect(afastar(longe, bs)).toBe(longe); const canto = afastar({ x: 6, y: 0, giro: 90 }, bs); expect(canto.y).toBeGreaterThan(.1); expect(canto.x).toBeLessThan(5.9);
+  const m = mapaDeLuz({ ...duas, objetos: [ob("candelabro", 6, 3, 90)] }, { ...SOL, periodo: "noite" }, { x: 0, y: 0, w: 1, h: 1 }); let max = 0; for (let i = 0; i < m.pos.length; i += 2) max = Math.max(max, m.pos[i]); expect(max).toBeLessThan(6.001);
+});
