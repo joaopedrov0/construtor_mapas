@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+testes/saida
+conjuntos/.cache
+__pycache__
+
+# só neste computador: mapas pessoais e notas de trabalho
+mapas
+CLAUDE.md

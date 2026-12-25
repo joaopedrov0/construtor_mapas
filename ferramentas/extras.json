@@ -1,0 +1,126 @@
+{
+ "ArmChair_01": {
+  "pinta": "ambos"
+ },
+ "GothicBed_01": {
+  "alarga": 1.19,
+  "pinta": "ambos"
+ },
+ "GothicCabinet_01": {
+  "pinta": "madeira"
+ },
+ "GothicCommode_01": {
+  "pinta": "madeira"
+ },
+ "Sofa_01": {
+  "pinta": "ambos"
+ },
+ "WoodenChair_01": {
+  "pinta": "madeira"
+ },
+ "WoodenTable_01": {
+  "pinta": "madeira"
+ },
+ "WoodenTable_02": {
+  "pinta": "madeira"
+ },
+ "almofada": {
+  "pinta": "tecido"
+ },
+ "cama_azul": {
+  "alarga": 1.19,
+  "pinta": "ambos"
+ },
+ "cama_solteiro": {
+  "alarga": 0.94,
+  "pinta": "ambos"
+ },
+ "cama_solteiro_azul": {
+  "alarga": 0.94,
+  "pinta": "ambos"
+ },
+ "estante_livros": {
+  "pinta": "madeira"
+ },
+ "gothic_coffee_table": {
+  "pinta": "madeira"
+ },
+ "painted_wooden_bench": {
+  "pinta": "madeira"
+ },
+ "painted_wooden_chair_01": {
+  "pinta": "madeira"
+ },
+ "passadeira": {
+  "pinta": "tecido"
+ },
+ "passadeira_mesa": {
+  "pinta": "tecido"
+ },
+ "poltrona_azul": {
+  "pinta": "ambos"
+ },
+ "rede": {
+  "pinta": "tecido"
+ },
+ "round_wooden_table_01": {
+  "pinta": "madeira"
+ },
+ "small_wooden_table_01": {
+  "pinta": "madeira"
+ },
+ "sofa_azul": {
+  "pinta": "ambos"
+ },
+ "tapete_arabesco": {
+  "pinta": "tecido"
+ },
+ "tapete_azul": {
+  "pinta": "tecido"
+ },
+ "tapete_borda": {
+  "pinta": "tecido"
+ },
+ "tapete_cruzado": {
+  "pinta": "tecido"
+ },
+ "tapete_losangos": {
+  "pinta": "tecido"
+ },
+ "tapete_ondas": {
+  "pinta": "tecido"
+ },
+ "tapete_redondo": {
+  "pinta": "tecido"
+ },
+ "tapete_roda": {
+  "pinta": "tecido"
+ },
+ "tapete_vermelho": {
+  "pinta": "tecido"
+ },
+ "tapete_volutas": {
+  "pinta": "tecido"
+ },
+ "treasure_chest": {
+  "pinta": "madeira"
+ },
+ "vintage_grandfather_clock_01": {
+  "pinta": "madeira"
+ },
+ "wine_barrel_01": {
+  "pinta": "madeira"
+ },
+ "wooden_bookshelf_worn": {
+  "pinta": "madeira"
+ },
+ "wooden_crate_01": {
+  "pinta": "madeira"
+ },
+ "wooden_stool_01": {
+  "pinta": "madeira"
+ },
+ "wooden_table_02": {
+  "pinta": "madeira"
+ }
+}
