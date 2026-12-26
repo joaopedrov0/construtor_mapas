@@ -1,5 +1,6 @@
 /** Mapa de uma cidade. Tudo em metros; o chão, os bairros e a mata ficam em `Chao`. As casas não são guardadas: `casario.ts` as ergue a partir do traçado. */
 import { suave, type Ponto } from "../regiao/modelo";
+import { coresDe, type Cores } from "../cores";
 export type { Ponto };
 export type TipoVia = "avenida" | "rua" | "viela" | "estrada" | "rio" | "muralha";
 export interface Via { id: string; tipo: TipoVia; pontos: Ponto[]; /** m */ largura: number; nome?: string }
@@ -10,7 +11,8 @@ export interface Bairro { n: number; nome: string; tipo: TipoBairro; ritmo?: Rit
 export type TipoMarco = "castelo" | "palacio" | "templo" | "mercado" | "taverna" | "guilda" | "quartel" | "torre" | "biblioteca" | "arena" | "ferreiro" | "moinho" | "fonte" | "cemiterio" | "doca" | "casa" | "area";
 export interface Marco { id: string; tipo: TipoMarco; x: number; y: number; nome: string; tamanho?: number; giro?: number; ritmo?: Ritmo; notas?: string; avisos?: string[]; /** construção feita no outro editor */ mapa?: { nome: string; dados: string } }
 export type Filtro = "" | "pergaminho" | "pb";
-export interface Cidade { tipo: "cidade"; versao: 1; nome: string; /** lado do mapa, em metros */ lado: number; vias: Via[]; bairros: Bairro[]; marcos: Marco[]; /** casas apagadas à mão */ vazios: { x: number; y: number; r: number }[]; /** 0 a 24 */ hora: number; filtro: Filtro; grade: { tipo: "hex" | "quadrado" | "nenhuma"; m: number }; /** metros por minuto, a pé */ passo: number }
+export { COR_NATURAL, TINTAS, type Cores, type Tinta } from "../cores";
+export interface Cidade { tipo: "cidade"; versao: 1; nome: string; /** lado do mapa, em metros */ lado: number; vias: Via[]; bairros: Bairro[]; marcos: Marco[]; /** casas apagadas à mão */ vazios: { x: number; y: number; r: number }[]; /** 0 a 24 */ hora: number; filtro: Filtro; cores?: Cores; grade: { tipo: "hex" | "quadrado" | "nenhuma"; m: number }; /** metros por minuto, a pé */ passo: number }
 
 export const LADOS: [number, string][] = [[600, "Vila"], [1200, "Cidade"], [2400, "Capital"], [3000, "Reino"]], MAX_BAIRROS = 40;
 export const novoId = () => Math.random().toString(36).slice(2, 9);
@@ -42,7 +44,7 @@ export const traco = (v: Pick<Via, "pontos">): Ponto[] => suave(v.pontos);
 export function validar(d: unknown): Cidade {
   const r = d as Cidade & { andares?: unknown }; if (r?.andares) throw new Error("Este arquivo é de uma construção. Abra no editor de construções, ou coloque em um lugar da cidade."); const outro = (r as { tipo?: string })?.tipo; if (outro === "regiao" || outro === "mundo") throw new Error(`Este arquivo é de ${outro === "mundo" ? "um mundo" : "uma região"}, não de uma cidade.`);
   if (r?.tipo !== "cidade" || r.versao !== 1 || !(r.lado > 0) || ![r.vias, r.marcos, r.bairros].every(Array.isArray)) throw new Error("Este arquivo não é uma cidade do Construtor.");
-  const b = novaCidade(r.lado); return { tipo: "cidade", versao: 1, nome: r.nome || b.nome, lado: r.lado, vias: r.vias, bairros: r.bairros.filter(q => q.n > 0 && q.n <= MAX_BAIRROS), marcos: r.marcos, vazios: Array.isArray(r.vazios) ? r.vazios : [], hora: r.hora >= 0 && r.hora <= 24 ? r.hora : b.hora, filtro: ["", "pergaminho", "pb"].includes(r.filtro) ? r.filtro : "", grade: { ...b.grade, ...r.grade }, passo: r.passo > 0 ? r.passo : b.passo };
+  const b = novaCidade(r.lado), cores = coresDe(r.cores); return { ...(cores && { cores }), tipo: "cidade", versao: 1, nome: r.nome || b.nome, lado: r.lado, vias: r.vias, bairros: r.bairros.filter(q => q.n > 0 && q.n <= MAX_BAIRROS), marcos: r.marcos, vazios: Array.isArray(r.vazios) ? r.vazios : [], hora: r.hora >= 0 && r.hora <= 24 ? r.hora : b.hora, filtro: ["", "pergaminho", "pb"].includes(r.filtro) ? r.filtro : "", grade: { ...b.grade, ...r.grade }, passo: r.passo > 0 ? r.passo : b.passo };
 }
 
 const NB: Record<TipoBairro, string[]> = { comum: ["Vila dos Oleiros", "Bairro Velho", "Ladeira Alta", "Vila do Poço", "Bairro das Cerejeiras", "Rua Comprida", "Vila Nova", "Baixada"], comercial: ["Bairro dos Mercadores", "Rua do Ouro", "Bazar Velho", "Alfaiates", "Rua das Especiarias"], nobre: ["Colina dos Nobres", "Alto do Falcão", "Jardins Reais", "Monte Claro"], pobre: ["Lamaçal", "Becos Tortos", "Fora dos Muros", "Vila das Cinzas", "Buraco"], porto: ["Cais Velho", "Bairro dos Marinheiros", "Armazéns", "Ribeira"], militar: ["Bairro da Guarda", "Campo de Armas"], sagrado: ["Bairro dos Sinos", "Claustro", "Terra Santa"], praca: ["Praça do Mercado", "Praça da Coroa", "Largo do Leão", "Praça Velha"], jardim: ["Jardim das Rosas", "Bosque da Rainha", "Horto"] };

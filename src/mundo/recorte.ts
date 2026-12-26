@@ -1,5 +1,6 @@
 /** Faz nascer uma região de um pedaço do mundo: a costa ganha recortes, a densidade de serra vira relevo e as linhas são cortadas na beira. */
 import { LARGURA, novaRegiao, type Linha, type Marco, type Ponto, type Regiao, type TipoMarco } from "../regiao/modelo";
+import { doMundo } from "../cores";
 import { cristas, fbm, N, Terreno } from "../regiao/terreno";
 import { ALTU, LARG, type Mundo, type Marco as DoMundo } from "./modelo";
 import { distancias2, H, W, type Papel } from "./papel";
@@ -20,7 +21,7 @@ export function cortar(p: Ponto[], l: number): Ponto[][] {
 export function enxugar(p: Ponto[], e: number): Ponto[] { if (p.length < 3) return p; const a = p[0], b = p[p.length - 1], dx = b.x - a.x, dy = b.y - a.y, c = Math.hypot(dx, dy); let m = 0, k = 0; for (let i = 1; i < p.length - 1; i++) { const d = c < 1e-6 ? Math.hypot(p[i].x - a.x, p[i].y - a.y) : Math.abs((p[i].x - a.x) * dy - (p[i].y - a.y) * dx) / c; if (d > m) { m = d; k = i; } } return m <= e ? [a, b] : [...enxugar(p.slice(0, k + 1), e).slice(0, -1), ...enxugar(p.slice(k), e)]; }
 
 export function recortar(m: Mundo, p: Papel, onde: Ponto, tamanho: number, nome: string, caminho: (l: Mundo["linhas"][number]) => Ponto[]): { r: Regiao; t: Terreno } {
-  const q = quadro(m, onde, tamanho), lado = Math.round(q.lado * 10) / 10, f = lado / q.l, z = lado / 60, cel = m.km / W, n2 = N * N, r = novaRegiao(lado), t = new Terreno(lado), { h, a, b } = t, km = (v: Ponto): Ponto => ({ x: (v.x - q.x) * f, y: (v.y - q.y) * f }), dentro = (v: Ponto) => v.x >= 0 && v.y >= 0 && v.x <= lado && v.y <= lado, i0 = (v: number) => lim(Math.round(v / lado * (N - 1)), 0, N - 1); r.nome = nome;
+  const q = quadro(m, onde, tamanho), lado = Math.round(q.lado * 10) / 10, f = lado / q.l, z = lado / 60, cel = m.km / W, n2 = N * N, r = novaRegiao(lado), t = new Terreno(lado), { h, a, b } = t, km = (v: Ponto): Ponto => ({ x: (v.x - q.x) * f, y: (v.y - q.y) * f }), dentro = (v: Ponto) => v.x >= 0 && v.y >= 0 && v.x <= lado && v.y <= lado, i0 = (v: number) => lim(Math.round(v / lado * (N - 1)), 0, N - 1); r.nome = nome; const cores = doMundo(m.cores); if (cores) r.cores = { ...cores };
   const casas = m.marcos.filter(k => VIRA[k.tipo] && dentro(km(k))).map(k => ({ k, tipo: VIRA[k.tipo]!, ...km(k) })), firmes = casas.filter(c => c.tipo !== "area" && c.tipo !== "porto");
   // ruído preso ao mundo, para regiões vizinhas do mesmo tamanho combinarem
   const X = q.x * m.km / LARG, Y = q.y * m.km / LARG, oit = lim(Math.round(Math.log2(2 * cel / (lado / N))), 2, 7), T = leitor(p.t, 1, 0), A = [0, 1, 2, 3].map(c => leitor(p.a, 4, c)), B = [0, 1, 2, 3].map(c => leitor(p.b, 4, c)), terra = new Uint8Array(n2), U = new Float32Array(n2), V = new Float32Array(n2);

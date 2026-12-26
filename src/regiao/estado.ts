@@ -1,5 +1,6 @@
 /** Estado do editor de regiões. O terreno fica fora do React: é grande e muda a cada quadro do pincel. */
 import { create } from "zustand";
+import type { Cores } from "../cores";
 import { baixar, guardarItem, lerItem } from "../correio";
 import { exemplo } from "./exemplo";
 import type { Motor } from "./motor";
@@ -26,7 +27,7 @@ export const usar = create<Estado>((set, get) => ({
 function limparSelecao() { const { sel, r } = usar.getState(); if (sel && !(sel.tipo === "marco" ? r.marcos : r.linhas).some(q => q.id === sel.id)) usar.setState({ sel: null }); }
 
 // ---- mudanças
-export const muda = { marco: (id: string, d: Partial<Marco>, tag = "") => usar.getState().mudar(r => ({ ...r, marcos: r.marcos.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), linha: (id: string, d: Partial<Linha>, tag = "") => usar.getState().mudar(r => ({ ...r, linhas: r.linhas.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), cena: (d: Partial<Regiao["cena"]>) => usar.getState().mudar(r => ({ ...r, cena: { ...r.cena, ...d } }), "cena" + Object.keys(d)[0]) };
+export const muda = { marco: (id: string, d: Partial<Marco>, tag = "") => usar.getState().mudar(r => ({ ...r, marcos: r.marcos.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), linha: (id: string, d: Partial<Linha>, tag = "") => usar.getState().mudar(r => ({ ...r, linhas: r.linhas.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), cena: (d: Partial<Regiao["cena"]>) => usar.getState().mudar(r => ({ ...r, cena: { ...r.cena, ...d } }), "cena" + Object.keys(d)[0]), cores: (cores?: Cores, junto?: string) => usar.getState().mudar(r => ({ ...r, cores }), junto) };
 export const tirar = (s: Selecao) => { if (!s) return; usar.getState().mudar(r => s.tipo === "marco" ? { ...r, marcos: r.marcos.filter(m => m.id !== s.id) } : { ...r, linhas: r.linhas.filter(m => m.id !== s.id) }); if (usar.getState().sel?.id === s.id) usar.setState({ sel: null }); };
 export function colocar(p: Ponto) { const s = usar.getState(), m: Marco = { id: novoId(), tipo: s.marco, x: p.x, y: p.y, nome: sortearNome(s.marco, s.r.marcos.map(q => q.nome)) }; s.mudar(r => ({ ...r, marcos: [...r.marcos, m] })); s.por({ sel: { tipo: "marco", id: m.id } }); }
 export function concluirLinha() { const s = usar.getState(); if (s.f !== "linha") return; if (s.traco.length < 2) { s.por({ traco: [] }); return; } const l: Linha = { id: novoId(), tipo: s.linha, pontos: s.traco, largura: +(LARGURA[s.linha] * s.r.lado / 60).toFixed(3) }; s.mudar(r => ({ ...r, linhas: [...r.linhas, l] })); s.por({ traco: [], sel: { tipo: "linha", id: l.id } }); }

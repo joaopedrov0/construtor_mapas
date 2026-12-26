@@ -1,7 +1,9 @@
 /** Mapa de luz de um andar, em planta: cada fonte ilumina só o que enxerga. Dados puros; quem desenha é o motor. */
-import { ShapeUtils, Vector2 } from "three";
+import { Color, ShapeUtils, Vector2 } from "three";
+import { beiras } from "./caminhos";
+import { COR_NATURAL } from "./cores";
 import { CATALOGO } from "./catalogo";
-import { dentro, lerChave, QUADRADO as Q, type Andar, type Periodo, type Ponto, type Sol } from "./modelo";
+import { dentro, lerChave, QUADRADO as Q, type Andar, type Periodo, type Ponto, type Projeto, type Sol } from "./modelo";
 import { bloqueia, def } from "./objetos";
 import { trechos, type Trecho, FRESTA, tapados, vazado } from "./paredes";
 import { contornoDe } from "./sombras";
@@ -53,9 +55,9 @@ function leque(f: Fonte, todas: Barreira[]) {
   if (leques.size > 1500) leques.clear(); const n = { pos, rel }; leques.set(k, n); return n;
 }
 const AMOSTRAS = 8, RAIO = .07;
-export function mapaDeLuz(an: Andar, sol: Sol, area: Mapa["area"], sem?: Set<string>, abertos?: Set<string>, /** só as luzes e janelas desta parte; as paredes de todas continuam bloqueando */ so?: Andar): Mapa {
+export function mapaDeLuz(an: Andar, sol: Sol, area: Mapa["area"], sem?: Set<string>, abertos?: Set<string>, /** só as luzes e janelas desta parte; as paredes de todas continuam bloqueando */ so?: Andar, /** luz que não vem de objeto: a água que brilha */ mais: Fonte[] = []): Mapa {
   const ts = trechos(an), bs = barreiras(an, ts, sem), m: Mapa = { pos: [], rel: [], raio: [], cor: [], area }, L = CORES_SOL[sol.periodo], tri = (v: Ponto[], r: Ponto[], c: number[]) => { for (let i = 0; i < 3; i++) { m.pos.push(v[i].x, v[i].y); m.rel.push(r[i].x, r[i].y); m.raio.push(0); m.cor.push(c[0], c[1], c[2]); } };
-  const forca = L.luzes * sol.forca / 100; if (forca > 0) for (const f of fontes(so ?? an, sem).map(f => afastar(f, bs))) { const [r, g, b] = linear(f.cor, forca * 1.7 / AMOSTRAS), l = leque(f, bs); for (let i = 0; i < l.pos.length; i += 2) { m.pos.push(l.pos[i], l.pos[i + 1]); m.rel.push(l.rel[i], l.rel[i + 1]); m.raio.push(f.alcance * Q); m.cor.push(r, g, b); } }
+  const forca = L.luzes * sol.forca / 100; if (forca > 0) for (const f of [...fontes(so ?? an, sem), ...mais].map(f => afastar(f, bs))) { const [r, g, b] = linear(f.cor, forca * 1.7 / AMOSTRAS), l = leque(f, bs); for (let i = 0; i < l.pos.length; i += 2) { m.pos.push(l.pos[i], l.pos[i + 1]); m.rel.push(l.rel[i], l.rel[i + 1]); m.raio.push(f.alcance * Q); m.cor.push(r, g, b); } }
   if (sol.ligado) { const cor = linear(L.cor, L.janela), O = { x: 0, y: 0 }; for (const [a, b, c, d] of sols(so ?? an, sol, so ? trechos(so) : ts, bs, abertos)) { tri([a, b, c], [O, O, O], cor); tri([a, c, d], [O, O, O], cor); } }
   return m;
 }
@@ -67,6 +69,11 @@ export function sols(an: Andar, sol: Sol, ts = trechos(an), bs = barreiras(an, t
   for (const t of ts) { if (t.tipo === "baixa" || !vazado(t) || fora(t.a) === fora(t.b)) continue; const porta = t.tipo === "porta", de = porta ? 0 : .95, ate = porta ? Math.min(2.1, H - .3) : alto, estreita = t.modelo?.tipo === "seteira", l = Math.hypot(t.q.x - t.p.x, t.q.y - t.p.y), s = fora(t.a) ? 1 : -1; if ((-(t.q.y - t.p.y) * dx + (t.q.x - t.p.x) * dy) / l * s < .05) continue; let ant: [Ponto, Ponto] | null = null;
     for (let i = 0; i <= N; i++) { const f = estreita ? .5 + FRESTA * (2 * i / N - 1) : .1 + .8 * i / N, c = { x: t.p.x + (t.q.x - t.p.x) * f, y: t.p.y + (t.q.y - t.p.y) * f }, atras = bate(c, -dx, -dy, bs, 1e3); if (atras < 1e3 && H - 1.5 > atras / k) { ant = null; continue; } const m = bate(c, dx, dy, perto(c, ate * k + 1, bs), 1e3), a = Math.min(de * k, m), b = Math.min(ate * k, m), par: [Ponto, Ponto] = [{ x: c.x + dx * a, y: c.y + dy * a }, { x: c.x + dx * b, y: c.y + dy * b }]; if (ant && b > a) r.push([ant[0], par[0], par[1], ant[1]]); ant = par; } }
   return r;
+}
+/** Luz da água que brilha: pontos ao longo das margens, no máximo uns 80 por rio ou lago. */
+export function daAgua(p: Pick<Projeto, "caminhos" | "cores">): Fonte[] {
+  const k = p.cores?.brilho; if (!k) return []; return (p.caminhos ?? []).filter(c => c.mat === "agua").flatMap(c => { const b = beiras(c), r: Fonte[] = [], n = b.length; let total = 0; for (let i = 0; i < n; i++) total += Math.hypot(b[(i + 1) % n].x - b[i].x, b[(i + 1) % n].y - b[i].y); const passo = Math.max(2, total / 80), cor = new Color(c.cor ?? p.cores?.agua ?? COR_NATURAL.agua).multiplyScalar(k * .55); let falta = 0;
+    for (let i = 0; i < n; i++) { const a = b[i], q = b[(i + 1) % n], l = Math.hypot(q.x - a.x, q.y - a.y); while (falta < l) { r.push({ x: a.x + (q.x - a.x) * falta / l, y: a.y + (q.y - a.y) * falta / l, alcance: 4.5, cor: "#" + cor.getHexString() }); falta += passo; } falta -= l; } return r; });
 }
 /** A janela tem luz atrás do vidro? */
 export function acesa(t: Trecho, fs: Fonte[], bs: Barreira[]) { const l = Math.hypot(t.q.x - t.p.x, t.q.y - t.p.y), nx = -(t.q.y - t.p.y) / l * .3, ny = (t.q.x - t.p.x) / l * .3, mx = (t.p.x + t.q.x) / 2, my = (t.p.y + t.q.y) / 2; return ([[t.a, -1], [t.b, 1]] as const).some(([amb, s]) => { if (!amb) return false; const c = { x: mx + nx * s, y: my + ny * s }; return fs.some(f0 => { const f = afastar(f0, bs); return Math.hypot(f.x - c.x, f.y - c.y) < f.alcance * .85 && enxerga(f, c, bs); }); }); }

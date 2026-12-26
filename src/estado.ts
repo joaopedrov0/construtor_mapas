@@ -9,9 +9,9 @@ import { garantir } from "./pecas";
 import { cercarVao } from "./escadas";
 import type { Pincel } from "./relevo";
 
-export type Ferramenta = "selecionar" | "retangulo" | "pincel" | "circulo" | "contorno" | "apagar" | "livre" | "parede" | "porta" | "janela" | "aberto" | "baixa" | "nivel" | "escada" | "captura" | "chamine" | "janelaTelhado" | "caminho" | "relevo" | "telhado" | "chao" | "hora" | "luz" | "clima" | "cor" | Grupo;
+export type Ferramenta = "selecionar" | "retangulo" | "pincel" | "circulo" | "contorno" | "apagar" | "livre" | "parede" | "porta" | "janela" | "aberto" | "baixa" | "nivel" | "escada" | "captura" | "chamine" | "janelaTelhado" | "caminho" | "relevo" | "telhado" | "chao" | "hora" | "luz" | "clima" | "cor" | "paleta" | Grupo;
 /** Só ajustam a cena: não mexem no mapa ao clicar nem trocam a vista. */
-export const soAjusta = (f: Ferramenta) => f === "chao" || f === "hora" || f === "luz" || f === "clima" || f === "cor";
+export const soAjusta = (f: Ferramenta) => f === "chao" || f === "hora" || f === "luz" || f === "clima" || f === "cor" || f === "paleta";
 /** Peças que se colocam no telhado, com o prédio inteiro na tela. */
 export const noTeto = (f: Ferramenta) => f === "chamine" || f === "janelaTelhado";
 /** Deixa o andar editável: com a planta ao lado ele já está, e a outra vista fica como está. */

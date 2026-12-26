@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aoTrecho, Chao, guardar, ler, N, TUDO } from "../src/cidade/chao";
-import { ESTILO, erguer, MOV, movimentar, Ocupado } from "../src/cidade/casario";
+import { ESTILO, erguer, MOV, movimentar, noTabuleiro, Ocupado, pontesDe } from "../src/cidade/casario";
 import { Terreno } from "../src/regiao/terreno";
 import { novaRegiao } from "../src/regiao/modelo";
 import { receita } from "../src/cidade/ligacao";
@@ -8,6 +8,13 @@ import { deFrente, gerar } from "../src/cidade/gerador";
 import { atividade, caminhada, claridade, nivel, novaCidade, periodo, pesos, relogio, RITMO_BAIRRO, traco, validar } from "../src/cidade/modelo";
 const igual = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i]);
 const bairroNo = (lado = 600) => { const c = novaCidade(lado), t = new Chao(lado); c.bairros = [{ n: 1, nome: "Teste", tipo: "comum" }]; t.pintar({ op: "bairro", raio: 160, forca: 1, bairro: 1 }, 300, 300, 0); return { c, t }; };
+describe("pontes", () => {
+  const reta = Array.from({ length: 21 }, (_, i) => ({ x: i * 5, y: 0 }));
+  it("liga as duas margens na altura de cada uma, sem degrau", () => { const em = (x: number) => x < 30 ? 8 : x < 40 ? 8 - (x - 30) * .9 : x < 60 ? -2 : x < 70 ? -2 + (x - 60) * .5 : 3, [q, ...mais] = pontesDe(reta, 6, em); expect(mais).toHaveLength(0); expect(q.a.x).toBeLessThan(33); expect(q.b.x).toBeGreaterThan(67); expect(q.z[0]).toBeCloseTo(em(q.a.x) + .12); expect(q.z.at(-1)).toBeCloseTo(em(q.b.x) + .12); q.z.forEach((z, i) => { expect(z).toBeGreaterThanOrEqual(em(q.p[i].x) + .1); if (i) expect(Math.abs(z - q.z[i - 1])).toBeLessThan(.6); }); expect(noTabuleiro([q], 50, 2)).toBeGreaterThan(3); expect(noTabuleiro([q], 50, 9)).toBe(-Infinity); });
+  it("ilhota pequena não corta a ponte; rua que acaba na água não ganha ponte; margens distantes dão duas", () => { expect(pontesDe(reta, 6, x => x > 30 && x < 48 || x > 52 && x < 70 ? -2 : 2)).toHaveLength(1); expect(pontesDe(reta, 6, x => x > 60 ? -2 : 2)).toHaveLength(0); expect(pontesDe(reta, 6, x => x > 15 && x < 25 || x > 70 && x < 80 ? -2 : 2)).toHaveLength(2); });
+  it("acompanha a curva da rua", () => { const arco = Array.from({ length: 40 }, (_, i) => ({ x: 60 * Math.cos(i / 20), y: 60 * Math.sin(i / 20) })), [q] = pontesDe(arco, 6, (x, y) => x > 5 && x < 50 ? -2 : 2); for (const p of q.p) expect(Math.hypot(p.x, p.y)).toBeGreaterThan(59.8); });
+});
+describe("cores", () => { it("guarda as válidas e descarta o resto", () => { const c = { ...novaCidade(600), cores: { agua: "#ff4a0c", grama: "vermelho", brilho: 3 } }; expect(validar(c).cores).toEqual({ agua: "#ff4a0c", brilho: 1 }); expect("cores" in validar(novaCidade(600))).toBe(false); }); });
 describe("horário", () => {
   it("cada período manda no meio dele, e a passagem é contínua", () => { expect(pesos(3)).toEqual([1, 0, 0, 0]); expect(pesos(21)).toEqual([0, 0, 0, 1]); expect(pesos(0)[0]).toBeCloseTo(.5); expect(pesos(24)[3]).toBeCloseTo(.5); for (let h = 0; h < 24; h += .25) { expect(pesos(h).reduce((a, b) => a + b)).toBeCloseTo(1); expect(Math.abs(atividade([0, 1, 0, 1], h) - atividade([0, 1, 0, 1], h + .25))).toBeLessThan(.08); } });
   it("textos e luz", () => { expect([periodo(0), periodo(5.9), periodo(6), periodo(23)]).toEqual([0, 0, 1, 3]); expect(relogio(22)).toBe("22h"); expect(relogio(7.5)).toBe("7h30"); expect(relogio(24)).toBe("0h"); expect([nivel(0), nivel(.3), nivel(1)]).toEqual(["Deserto", "Calmo", "Lotado"]); expect(claridade(12)).toBe(1); expect(claridade(23)).toBe(0); expect(caminhada(420, 75)).toBe("420 m · 6 minutos a pé"); expect(caminhada(1500, 75)).toBe("1,5 km · 20 minutos a pé"); });

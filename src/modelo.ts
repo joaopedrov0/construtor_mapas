@@ -1,3 +1,4 @@
+import { coresDe, type Cores } from "./cores";
 import { alturaRelevo, nivelDaCasa, obras } from "./relevo";
 /** Modelo do projeto. Só dados e funções puras: nada aqui conhece React nem three.js. */
 
@@ -77,7 +78,7 @@ export interface Efeitos { /** névoa fora das construções */ nevoa?: number; 
 export interface Projeto {
   versao: 1; nome: string; terreno: MatTerreno; /** tonalidade do chão em volta; vazio é a original */ tomTerreno?: string; sol: Sol;
   /** Estilo escolhido para o mapa. Projetos antigos não têm: são estilizados. */
-  estilo?: "realista" | "estilizado"; telhado?: string; /** tonalidade das telhas */ tomTelhado?: string; /** formato do telhado; vazio é laje reta, como nos projetos antigos */ cobertura?: Cobertura; noTelhado?: NoTelhado[]; caminhos?: Caminho[]; /** linhas de altura no terreno, a cada 1,5 m */ curvas?: boolean; /** opacidade das copas nos mapas de um andar, de 0 a 1; vazio é opaca */ copas?: number; efeitos?: Efeitos;
+  estilo?: "realista" | "estilizado"; telhado?: string; /** tonalidade das telhas */ tomTelhado?: string; /** formato do telhado; vazio é laje reta, como nos projetos antigos */ cobertura?: Cobertura; noTelhado?: NoTelhado[]; caminhos?: Caminho[]; /** linhas de altura no terreno, a cada 1,5 m */ curvas?: boolean; /** opacidade das copas nos mapas de um andar, de 0 a 1; vazio é opaca */ copas?: number; efeitos?: Efeitos; /** cores do cenário em volta; a do chão é `tomTerreno`, e a de um caminho ou lago pintado à parte vale mais */ cores?: Cores;
   ambientes: Ambiente[]; andares: Andar[]; capturas: Captura[];
 }
 
@@ -236,6 +237,6 @@ export function validar(d: unknown): Projeto {
   if (!p || p.versao !== 1 || !Array.isArray(p.andares) || !p.andares.length || !Array.isArray(p.ambientes) || !Array.isArray(p.capturas) || !p.sol) throw new Error("Este arquivo não é um projeto do Construtor.");
   for (const a of p.andares) if (typeof a.altura !== "number" || !a.celulas || !a.arestas || !Array.isArray(a.escadas)) throw new Error(`O andar "${a?.nome ?? "?"}" está incompleto.`);
   // projetos salvos antes das formas livres e dos objetos
-  const { pecas: _, ...so } = p as Projeto & { pecas?: unknown }; // as peças embutidas vão para a biblioteca
-  return { ...so, sol: { ...SOL, ...p.sol }, andares: p.andares.map(a => ({ ...a, formas: a.formas ?? [], objetos: a.objetos ?? [], escadas: (a.escadas as (Escada | { id: string; x: number; y: number; dir: number })[]).map(e => "pontos" in e ? e : escadaReta(e.id, e.x, e.y, e.dir)) })) };
+  const { pecas: _, cores: tintas, ...so } = p as Projeto & { pecas?: unknown }, cores = coresDe(tintas); // as peças embutidas vão para a biblioteca
+  return { ...so, ...(cores && { cores }), sol: { ...SOL, ...p.sol }, andares: p.andares.map(a => ({ ...a, formas: a.formas ?? [], objetos: a.objetos ?? [], escadas: (a.escadas as (Escada | { id: string; x: number; y: number; dir: number })[]).map(e => "pontos" in e ? e : escadaReta(e.id, e.x, e.y, e.dir)) })) };
 }

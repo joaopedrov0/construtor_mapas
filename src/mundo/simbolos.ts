@@ -1,19 +1,29 @@
 /** Desenhos a traço do atlas: montanhas, árvores, cidades e enfeites. Cada um é pintado uma vez e depois só copiado. */
+import type { Cores } from "../cores";
 import type { Estilo, TipoMarco } from "./modelo";
 import { sorteio } from "./gerador";
-export interface Tons { papel: string; mar: string; tinta: string; luz: string; sombra: string; mata: string; mataEsc: string; selva: string; colina: string; areia: string; neve: string; telha: string; parede: string; nomeMar: string; cor: number }
+export interface Tons { papel: string; mar: string; tinta: string; luz: string; sombra: string; mata: string; mataEsc: string; selva: string; colina: string; areia: string; neve: string; telha: string; parede: string; nomeMar: string; rio: string; cor: number; /** terra pintada pelo usuário: sem as manchas verdes do atlas */ lisa?: boolean; /** contorno das árvores, quando a pena é clara: mata inteira de contorno claro vira chuvisco */ folha?: string }
 export const TONS: Record<Estilo, Tons> = {
-  pergaminho: { papel: "#ead9b2", mar: "#cdc3a0", tinta: "#3d2a19", luz: "#f0e2c0", sombra: "#b3956a", mata: "#8f9560", mataEsc: "#6d7548", selva: "#6f8450", colina: "#dfcb9c", areia: "#c9a469", neve: "#faf4e4", telha: "#a4503a", parede: "#f3e8cd", nomeMar: "#4c5a55", cor: .5 },
-  atlas: { papel: "#e9e2bd", mar: "#9cc4cf", tinta: "#33302c", luz: "#e8dcc3", sombra: "#a08a72", mata: "#7ba35b", mataEsc: "#527d43", selva: "#4a8a4c", colina: "#cfcf95", areia: "#d9ab5f", neve: "#ffffff", telha: "#c2523b", parede: "#fbf4e2", nomeMar: "#2b5a70", cor: 1 },
-  tinta: { papel: "#f6f4ee", mar: "#f6f4ee", tinta: "#17161a", luz: "#ffffff", sombra: "#c9c7c2", mata: "#ffffff", mataEsc: "#c4c2be", selva: "#d8d6d2", colina: "#ffffff", areia: "#8e8c88", neve: "#ffffff", telha: "#55535a", parede: "#ffffff", nomeMar: "#33323a", cor: 0 },
+  pergaminho: { papel: "#ead9b2", mar: "#cdc3a0", tinta: "#3d2a19", luz: "#f0e2c0", sombra: "#b3956a", mata: "#8f9560", mataEsc: "#6d7548", selva: "#6f8450", colina: "#dfcb9c", areia: "#c9a469", neve: "#faf4e4", telha: "#a4503a", parede: "#f3e8cd", nomeMar: "#4c5a55", rio: "#8d9d92", cor: .5 },
+  atlas: { papel: "#e9e2bd", mar: "#9cc4cf", tinta: "#33302c", luz: "#e8dcc3", sombra: "#a08a72", mata: "#7ba35b", mataEsc: "#527d43", selva: "#4a8a4c", colina: "#cfcf95", areia: "#d9ab5f", neve: "#ffffff", telha: "#c2523b", parede: "#fbf4e2", nomeMar: "#2b5a70", rio: "#5f9fb2", cor: 1 },
+  tinta: { papel: "#f6f4ee", mar: "#f6f4ee", tinta: "#17161a", luz: "#ffffff", sombra: "#c9c7c2", mata: "#ffffff", mataEsc: "#c4c2be", selva: "#d8d6d2", colina: "#ffffff", areia: "#8e8c88", neve: "#ffffff", telha: "#55535a", parede: "#ffffff", nomeMar: "#33323a", rio: "#ffffff", cor: 0 },
 };
+const pontos = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), mescla = (a: string, b: string, k: number) => { const x = pontos(a), y = pontos(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join(""); };
+export const claridade = (h: string) => { const [r, g, b] = pontos(h); return (r * .3 + g * .59 + b * .11) / 255; };
+/** O estilo com as cores do usuário. Em terra escura, a pena passa a ser clara. "Só tinta" não usa cor. */
+export function tonsDo(m: { estilo: Estilo; cores?: Cores }): Tons {
+  const t = TONS[m.estilo], c = m.cores; if (!c || !t.cor) return t; const r: Tons = { ...t }, B = "#ffffff", P = "#000000";
+  if (c.grama) { r.papel = c.grama; r.colina = mescla(c.grama, P, .1); r.lisa = true; if (claridade(c.grama) < .42) { r.tinta = mescla(c.grama, B, .82); r.folha = mescla(c.grama, P, .6); r.parede = mescla(c.grama, P, .4); r.colina = mescla(c.grama, B, .12); r.telha = mescla(t.telha, B, .2); r.luz = mescla(c.grama, B, .25); r.sombra = mescla(c.grama, P, .35); } }
+  if (c.pedra) { r.luz = c.pedra; r.sombra = mescla(c.pedra, P, .34); } if (c.arvores) { r.mata = c.arvores; r.mataEsc = mescla(c.arvores, P, .3); r.selva = mescla(c.arvores, P, .16); } if (c.areia) r.areia = c.areia;
+  if (c.agua) { r.mar = c.agua; r.rio = mescla(c.agua, P, .2); r.nomeMar = claridade(c.agua) < .42 ? mescla(c.agua, B, .82) : mescla(c.agua, P, .7); } return r;
+}
 export type Nome = "montanha" | "nevada" | "colina" | "arvore" | "pinho" | "selva" | "duna" | "junco" | Exclude<TipoMarco, "nome" | "mar" | "titulo" | "regiao">;
 export const VARIA: Record<string, number> = { montanha: 6, nevada: 6, colina: 3, arvore: 4, pinho: 3, selva: 3, duna: 3, junco: 2 };
 /** Largura no papel, em unidades. */
 export const TAM: Record<Nome, number> = { montanha: 33, nevada: 33, colina: 22, arvore: 9.5, pinho: 8.5, selva: 11, duna: 22, junco: 12, capital: 38, cidade: 29, vila: 20, porto: 28, fortaleza: 23, ruina: 24, maravilha: 26, rosa: 105, navio: 46, serpente: 58 };
 const L = 192; // lado do desenho, em pixels
 export function desenhar(nome: Nome, v: number, t: Tons): HTMLCanvasElement {
-  const grande = nome === "rosa" ? 3 : 1, k = document.createElement("canvas"); k.width = k.height = L * grande; const c = k.getContext("2d")!; c.scale(L * grande / 100, L * grande / 100); c.lineJoin = c.lineCap = "round"; c.strokeStyle = t.tinta; const ac = sorteio(v * 77 + nome.length * 13 + 5), j = (a: number) => (ac() - .5) * 2 * a;
+  const grande = nome === "rosa" ? 3 : 1, k = document.createElement("canvas"); k.width = k.height = L * grande; const c = k.getContext("2d")!; c.scale(L * grande / 100, L * grande / 100); c.lineJoin = c.lineCap = "round"; c.strokeStyle = t.folha && /arvore|pinho|selva/.test(nome) ? t.folha : t.tinta; const ac = sorteio(v * 77 + nome.length * 13 + 5), j = (a: number) => (ac() - .5) * 2 * a;
   const forma = (p: number[][], cor?: string, linha = 0, fecha = true) => { c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); if (fecha) c.closePath(); if (cor) { c.fillStyle = cor; c.fill(); } if (linha) { c.lineWidth = linha; c.stroke(); } }, risco = (p: number[][], l: number) => forma(p, undefined, l, false);
   const casa = (x: number, y: number, w: number, h: number) => { forma([[x, y], [x, y - h], [x + w, y - h], [x + w, y]], t.parede, 2.2); forma([[x - 2, y - h], [x + w / 2, y - h - w * .62], [x + w + 2, y - h]], t.telha, 2.2); }, torre = (x: number, y: number, w: number, h: number, telha = true) => { forma([[x, y], [x, y - h], [x + w, y - h], [x + w, y]], t.parede, 2.4); if (telha) forma([[x - 2.5, y - h], [x + w / 2, y - h - w * 1.5], [x + w + 2.5, y - h]], t.telha, 2.4); else forma([[x - 2, y - h + 1], [x - 2, y - h - 6], [x + w * .3, y - h - 6], [x + w * .3, y - h - 2], [x + w * .7, y - h - 2], [x + w * .7, y - h - 6], [x + w + 2, y - h - 6], [x + w + 2, y - h + 1]], t.parede, 2.2); };
   if (nome === "montanha" || nome === "nevada") {

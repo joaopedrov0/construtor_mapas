@@ -84,14 +84,14 @@ export function comLuz(m: THREE.MeshLambertMaterial) {
 // ---- tonalidade: "material~#rrggbb" troca a cor média da textura e mantém as fiadas, os veios e o relevo
 const medias = new WeakMap<THREE.Texture, { value: THREE.Vector3 }>();
 /** Cor média da textura, em valores lineares. */
-function medir(t: THREE.Texture, v: THREE.Vector3) { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(t.image as CanvasImageSource, 0, 0, 32, 32); const d = g.getImageData(0, 0, 32, 32).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += (d[i + j] / 255) ** 2.2; v.set(...s.map(q => Math.max(.004, q / 1024)) as [number, number, number]); }
+function medir(t: THREE.Texture, v: THREE.Vector3) { const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(t.image as CanvasImageSource, 0, 0, 32, 32); const d = g.getImageData(0, 0, 32, 32).data, s = [0, 0, 0]; let n = 0; /* o transparente das folhas não conta */ for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; n += a; for (let j = 0; j < 3; j++) s[j] += (d[i + j] / 255) ** 2.2 * a; } v.set(...s.map(q => Math.max(.004, q / Math.max(1, n))) as [number, number, number]); }
 const mediaDe = (t: THREE.Texture) => { let m = medias.get(t); if (!m) { medias.set(t, m = { value: new THREE.Vector3(.2, .2, .2) }); if ((t.image as { width?: number } | null)?.width) medir(t, m.value); } return m; };
 const corDaTinta = (cor: string) => new THREE.Color(cor).multiplyScalar(.72); // sob o sol, a superfície clareia
 /** Trecho do shader que devolve a cor tingida de `foto`. */
 const TINGE = "vec3 tinge(vec3 foto) { vec3 peso = vec3(.21, .72, .07); return uTinta * min(mix(vec3(dot(foto, peso) / dot(uMedia, peso)), foto / uMedia, .3), vec3(2.6)); }";
 export function comTinta(m: THREE.MeshLambertMaterial, cor: string) {
   comLuz(m); const antes = m.onBeforeCompile, uTinta = { value: corDaTinta(cor) }, uMedia = mediaDe(m.map!); m.onBeforeCompile = (s, r) => { antes.call(m, s, r); Object.assign(s.uniforms, { uTinta, uMedia });
-    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", "uniform sampler2D uLuz; uniform vec3 uTinta; uniform vec3 uMedia; " + TINGE).replace("#include <map_fragment>", "diffuseColor.rgb *= tinge(texture2D(map, vMapUv).rgb);"); };
+    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", "uniform sampler2D uLuz; uniform vec3 uTinta; uniform vec3 uMedia; " + TINGE).replace("#include <map_fragment>", "vec4 crua = texture2D(map, vMapUv); diffuseColor *= vec4(tinge(crua.rgb), crua.a);"); };
   m.customProgramCacheKey = () => "tinta"; return m;
 }
 export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBasicMaterial {
@@ -126,13 +126,24 @@ export function comSolta(m: THREE.MeshLambertMaterial, nome: string) {
 /** Terreno com relevo: nas encostas íngremes aparece rocha, e as linhas de altura são opcionais. */
 export const curvas = { uCurvas: { value: 0 } };
 /** `cor` tinge só o solo; com `toda`, também a rocha das encostas. */
-export function comRocha(m: THREE.MeshLambertMaterial, rocha: THREE.Texture, cor?: string, toda = false) {
-  comLuz(m); const antes = m.onBeforeCompile, uRocha = { value: rocha }, uTinta = { value: corDaTinta(cor ?? "#ffffff") }, uMedia = mediaDe(m.map!), uTinge = { value: cor ? toda ? 2 : 1 : 0 }; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); Object.assign(s.uniforms, curvas, { uRocha, uTinta, uMedia, uTinge });
-    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", SOLTA + "uniform sampler2D uLuz; uniform sampler2D uRocha; uniform float uCurvas; uniform vec3 uTinta; uniform vec3 uMedia; uniform int uTinge; " + TINGE).replace("#include <map_fragment>", `vec4 solo = texture2D(map, vMapUv); if (uTinge > 0) solo.rgb = tinge(solo.rgb); vec3 rn = normalize(vLuzN), ra = pow(abs(rn), vec3(4.)); ra /= ra.x + ra.y + ra.z; vec3 rp = vLuzP / 3.;
-      vec3 pedra = soltaLados(uRocha, rp, ra); float claro = pedra.g; if (uTinge > 1) pedra = tinge(pedra); solo.rgb = mix(solo.rgb, pedra, smoothstep(.27, .38, 1. - rn.y + (claro - .2) * .12));
+export function comRocha(m: THREE.MeshLambertMaterial, rocha: THREE.Texture, cor?: string, toda = false, daRocha?: string) {
+  comLuz(m); const antes = m.onBeforeCompile, uRocha = { value: rocha }, uTinta = { value: corDaTinta(cor ?? "#ffffff") }, uMedia = mediaDe(m.map!), uTinge = { value: cor ? toda ? 2 : 1 : 0 }, uTintaR = { value: corDaTinta(daRocha ?? "#ffffff") }, uMediaR = mediaDe(rocha), uTingeR = { value: +!!daRocha }; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); Object.assign(s.uniforms, curvas, { uRocha, uTinta, uMedia, uTinge, uTintaR, uMediaR, uTingeR });
+    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", SOLTA + "uniform sampler2D uLuz; uniform sampler2D uRocha; uniform float uCurvas; uniform vec3 uTinta; uniform vec3 uMedia; uniform int uTinge; uniform vec3 uTintaR; uniform vec3 uMediaR; uniform int uTingeR; " + TINGE + TINGE.replace("tinge(", "tingeR(").replaceAll("uTinta", "uTintaR").replaceAll("uMedia", "uMediaR")).replace("#include <map_fragment>", `vec4 solo = texture2D(map, vMapUv); if (uTinge > 0) solo.rgb = tinge(solo.rgb); vec3 rn = normalize(vLuzN), ra = pow(abs(rn), vec3(4.)); ra /= ra.x + ra.y + ra.z; vec3 rp = vLuzP / 3.;
+      vec3 pedra = soltaLados(uRocha, rp, ra); float claro = pedra.g; if (uTinge > 1) pedra = tinge(pedra); else if (uTingeR > 0) pedra = tingeR(pedra); solo.rgb = mix(solo.rgb, pedra, smoothstep(.27, .38, 1. - rn.y + (claro - .2) * .12));
       if (uCurvas > 0.) { float cu = vLuzP.y / 1.5, cd = fwidth(cu); if (cd > 1e-4) solo.rgb *= 1. - .6 * (1. - smoothstep(.6, 1.6, abs(fract(cu + .5) - .5) / cd)); }
       diffuseColor *= solo;`); };
   m.customProgramCacheKey = () => "relevo"; m.shadowSide = THREE.FrontSide; return m;
+}
+/** Água que emite luz, com crostas escuras boiando. Vale por último, sobre `comSolta`. */
+export function comBrilho(m: THREE.MeshLambertMaterial, k: number) {
+  const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(), uBrilho = { value: k }; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.uniforms.uBrilho = uBrilho;
+    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", "uniform sampler2D uLuz; uniform float uBrilho;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat crosta = smoothstep(.46, .72, onda(vLuzP.xz / 1.7) * .6 + onda(vLuzP.xz / .6 + 9.) * .4) * uBrilho; diffuseColor.rgb *= 1. - crosta * .6; totalEmissiveRadiance += diffuseColor.rgb * uBrilho * 1.5 * (1. - crosta * .5);"); };
+  m.customProgramCacheKey = () => chave + "brilho"; return m;
+}
+const folhagens = new Map<string, THREE.Material>();
+/** As folhas de uma árvore na cor pedida; o que não é folha recortada fica como está. */
+export function folhagem(k: string, cor: string) {
+  const a = material(k) as THREE.MeshLambertMaterial; if (!(a.alphaTest > 0) || !a.map) return k; const n = `${k}^${cor}`; if (folhagens.get(n) !== a) { folhagens.set(n, a); registrar(n, comTinta(new THREE.MeshLambertMaterial({ map: a.map, vertexColors: true, side: a.side, alphaTest: a.alphaTest, alphaToCoverage: true }), cor)); } return n;
 }
 export const registrar = (nome: string, m: THREE.Material) => { mats.set(nome, m as THREE.MeshLambertMaterial); };
 export const miniatura = (nome: string) => { const id = real(nome); return id ? url(id, "_mini") : desenhada(nome); };

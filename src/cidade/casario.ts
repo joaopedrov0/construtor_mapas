@@ -4,7 +4,9 @@ import { anda, ritmoDe, traco, type Cidade, type Ponto, type TipoBairro, type Ti
 import { aoTrecho, type Chao } from "./chao";
 export interface Casa { x: number; y: number; /** a frente aponta para (sen, cos) */ giro: number; w: number; d: number; h: number; /** altura do piso */ y0: number; /** quanto a parede desce até o chão */ pe: number; tipo: TipoBairro; sorte: number; /** cumeeira virada para a rua */ vira: boolean; andares: number }
 export interface Trecho { x: number; y: number; giro: number; l: number; y0: number; pe: number }
-export interface Obra { vielas: Via[]; casas: Casa[]; muros: Trecho[]; torres: Ponto[]; portoes: { x: number; y: number; giro: number; w: number }[]; pontes: { a: Ponto; b: Ponto; w: number }[]; arvores: { x: number; y: number; t: number; cone: boolean }[]; postes: Ponto[]; /** x, y, dx, dy, ordem de aparecer, sorteio */ gente: Float32Array; movimento: Uint8Array }
+/** Tabuleiro que acompanha a curva da rua: `z` é a altura em cada ponto de `p`, de uma margem à outra. */
+export interface Ponte { a: Ponto; b: Ponto; w: number; p: Ponto[]; z: number[] }
+export interface Obra { vielas: Via[]; casas: Casa[]; muros: Trecho[]; torres: Ponto[]; portoes: { x: number; y: number; giro: number; w: number }[]; pontes: Ponte[]; arvores: { x: number; y: number; t: number; cone: boolean }[]; postes: Ponto[]; /** x, y, dx, dy, ordem de aparecer, sorteio */ gente: Float32Array; movimento: Uint8Array }
 /** Espaço que cada lugar ocupa, em metros a partir do centro. */
 export const RAIO: Record<TipoMarco, number> = { castelo: 46, palacio: 24, templo: 23, mercado: 20, taverna: 10, guilda: 13, quartel: 20, torre: 9, biblioteca: 15, arena: 34, ferreiro: 9, moinho: 9, fonte: 5, cemiterio: 24, doca: 20, casa: 8, area: 0 };
 interface Estilo { w: [number, number]; d: [number, number]; andares: [number, number]; recuo: number; vao: number; viela: number; /** maior distância até uma rua */ alcance: number; chance: number }
@@ -34,6 +36,18 @@ export function movimentar(c: Cidade, t: Chao): Uint8Array {
   for (let i = 0; i < MOV * MOV; i++) for (let p = 0; p < 4; p++) r[i * 4 + p] = Math.round(g[p][i] * 255); return r;
 }
 
+/** Uma ponte em cada travessia: começa onde a margem para de subir, não na beira da água, e liga os dois lados na altura de cada um. */
+export function pontesDe(p: Ponto[], w: number, em: (x: number, y: number) => number): Ponte[] {
+  const l: { x: number; y: number; h: number }[] = [], r: Ponte[] = []; passear(p, 1.5, (x, y) => l.push({ x, y, h: em(x, y) }), 0); let fim = 0;
+  for (let i = 0; i < l.length; i++) {
+    if (l[i].h >= .5) continue; let j = i; for (let k = i + 1; k < l.length && k - j <= 8; k++) if (l[k].h < .5) j = k; const agua = i; i = j; if (agua === 0 || j === l.length - 1) continue;
+    const sobe = (k: number, d: number) => { for (let n = 0; n < 12; n++) { const q = l[k + d * 2]; if (!q || q.h - l[k].h < .3) break; k += d; } return k; }, a = Math.max(fim, sobe(Math.max(0, agua - 2), -1)), b = sobe(Math.min(l.length - 1, j + 2), 1), n = b - a, za = l[a].h + .12, zb = l[b].h + .12, arco = Math.min(1.2, n * .035); fim = b;
+    const q = l.slice(a, b + 1), z = q.map((v, k) => { const u = k / n, s = u * u * (3 - 2 * u); return Math.max(za + (zb - za) * s + Math.sin(u * Math.PI) * arco, v.h + .12, Math.min(1.7, .6 + Math.min(k, n - k) * .3)); }); r.push({ a: { x: q[0].x, y: q[0].y }, b: { x: q[n].x, y: q[n].y }, w, p: q.map(({ x, y }) => ({ x, y })), z });
+  } return r;
+}
+/** Altura do tabuleiro de uma ponte neste ponto, ou nada. */
+export function noTabuleiro(pontes: Ponte[], x: number, y: number): number { let m = -Infinity; for (const q of pontes) for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], b = q.p[i]; if (Math.abs(a.x - x) > q.w || Math.abs(a.y - y) > q.w || aoTrecho(x, y, a, b) > q.w / 2) continue; const dx = b.x - a.x, dy = b.y - a.y, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); m = Math.max(m, q.z[i - 1] + (q.z[i] - q.z[i - 1]) * u); } return m; }
+
 export function erguer(c: Cidade, t: Chao): Obra {
   const o = new Ocupado(c.lado), tipos = new Map(c.bairros.map(b => [b.n, b.tipo])), tipoEm = (x: number, y: number) => tipos.get(t.bairro(x, y)), ruas = c.vias.filter(v => anda(v.tipo)).map(v => ({ v, p: traco(v) })), muralhas = c.vias.filter(v => v.tipo === "muralha").map(v => ({ v, p: traco(v) }));
   for (let j = 0; j < o.n; j++) for (let i = 0; i < o.n; i++) if (t.em((i + .5) / o.k, (j + .5) / o.k) < .3) o.d[j * o.n + i] = 3;
@@ -44,7 +58,7 @@ export function erguer(c: Cidade, t: Chao): Obra {
     passear(m.p, 5, (x, y, dx, dy) => { if (o.em(x, y) === 3 || portoes.some(k => Math.hypot(k.x - x, k.y - y) < k.w / 2 + 5)) return; const a = t.em(x - dx * 2.5, y - dy * 2.5), b = t.em(x + dx * 2.5, y + dy * 2.5); muros.push({ x, y, giro: -Math.atan2(dy, dx), l: 5.25, y0: Math.max(a, b), pe: Math.abs(a - b) + 1.5 }); });
     passear(m.p, 46, (x, y) => { if (o.em(x, y) !== 3 && !portoes.some(k => Math.hypot(k.x - x, k.y - y) < 17)) torres.push({ x, y }); }, 1);
   }
-  const pontes: Obra["pontes"] = []; for (const r of ruas) { let a: Ponto | null = null, u: Ponto | null = null; passear(r.p, 1.5, (x, y, dx, dy) => { const agua = t.em(x, y) < .5; if (agua) { a ??= { x: x - dx * 3, y: y - dy * 3 }; u = { x: x + dx * 3, y: y + dy * 3 }; } else if (a) { if (Math.hypot(u!.x - a.x, u!.y - a.y) > 7) pontes.push({ a, b: u!, w: r.v.largura + 1.2 }); a = null; } }, 0); }
+  const pontes = ruas.flatMap(r => pontesDe(r.p, r.v.largura + 1.2, (x, y) => t.em(x, y))); for (const q of pontes) o.risco(q.p, q.w + 2, 3);
   for (const r of ruas) o.risco(r.p, r.v.largura, 1); for (const m of c.marcos) if (m.tipo !== "area") o.trecho(m, m, RAIO[m.tipo] * (m.tamanho ?? 1), 5, 0); for (const v of c.vazios) o.trecho(v, v, v.r, 6, 0);
 
   // vielas: corta o ponto mais longe de qualquer rua até não sobrar quarteirão grande demais

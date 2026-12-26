@@ -11,6 +11,8 @@ const pes = (p: Pena, x: number, z: number, h: number, e = .07, c = ME) => { for
 const folhas = (p: Pena, n: number, r: number, y: number, t: number, s = 7) => { for (let i = 0; i < n; i++) { const a = i * 2.4, k = r * Math.sqrt((i + .5) / n), h = y + t * (1 - k / r) * .9; p.torno("liso", i % 3 ? VERDE : VERDE2, k * Math.cos(a), k * Math.sin(a), [[0, h - t * .5], [t * .75, h], [0, h + t * .55]], s); } };
 const livros = (p: Pena, x0: number, x1: number, y: number, z0: number, z1: number, s: number) => { const c = ["#7a2f2f", "#2f4a7a", "#3d6b42", "#8a6a2c", "#5b3a6e", "#8d8472"]; let x = x0, i = s; while (x < x1 - .05) { const l = .035 + (i * 7 % 5) * .009, h = .2 + (i * 5 % 4) * .025; if (i * 3 % 11) p.cx("liso", c[i % 6], x, y, z0, Math.min(x + l, x1), y + h, z1 - (i % 3) * .02); x += l + .004; i++; } };
 const TRONCO = "#6b4a30", F1 = "#4f7f3d", F2 = "#6b9c4c", F3 = "#3d6b42";
+/** Cores das folhas nas plantas montadas por código. */
+export const FOLHAS = [F1, F2, F3];
 const copa = (p: Pena, cor: string, x: number, y: number, z: number, r: number, m = "copa") => p.torno(m, cor, x, z, [[0, y - r * .8], [r * .7, y - r * .55], [r, y], [r * .72, y + r * .6], [0, y + r * .85]], 9);
 export const CATALOGO: Record<string, Def> = {
   // ---- jardim

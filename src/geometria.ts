@@ -1,7 +1,7 @@
 /** Transforma andares em malhas. Tudo de um mesmo material vira uma malha só, para desenhar rápido. */
 import { casas } from "./casas";
 import * as THREE from "three";
-import { CATALOGO, type Estilo, type Pena } from "./catalogo";
+import { CATALOGO, FOLHAS, type Estilo, type Pena } from "./catalogo";
 import { ambienteEm, base, chave, coberto, dentroDeForma, lerChave, nivelEm, peDireito, tetos, QUADRADO as Q, type Ambiente, type Andar, type Forma, type Objeto, type Ponto, type Projeto } from "./modelo";
 import { abertura, ladoDe } from "./aberturas";
 import { estiloDe, telhadoDe } from "./estilos";
@@ -115,9 +115,11 @@ const MATERIAIS: Record<string, string> = { copa: "obj:copa", madeira: "obj:made
 const tomDe = (c: string) => { let r = linear.get(c); if (!r) { const k = new THREE.Color(c); linear.set(c, r = [k.r, k.g, k.b]); } return r; };
 /** Troca a cor da madeira, mantendo as peças mais claras e mais escuras do móvel. */
 const naMadeira = (c: [number, number, number], m: [number, number, number]) => { const k = Math.max(.5, Math.min(1.7, Math.sqrt((c[0] + c[1] + c[2]) / .33))); return m.map(v => Math.min(1, v * k)) as [number, number, number]; };
+/** As folhas claras e escuras continuam diferentes entre si. */
+const naFolha = (c: [number, number, number], m: [number, number, number]) => { const k = (c[0] * .3 + c[1] * .59 + c[2] * .11) / .13; return m.map(v => Math.min(1, v * k)) as [number, number, number]; };
 /** Malhas de um objeto, em volta da origem. */
-export function montarObjeto(o: Pick<Objeto, "tipo" | "cor" | "madeira">, altura: number, estilo?: Estilo): Baldes {
-  const d = CATALOGO[o.tipo]; if (d.malhas) return d.malhas; const B: Baldes = new Map(), b = (m: string, c: string) => { const g = pega(B, ((estilo ?? d.estilo) === "realista" ? REAIS : MATERIAIS)[m]); g.tom = m === "madeira" && o.madeira ? naMadeira(tomDe(c), tomDe(o.madeira)) : tomDe(c); return g; };
+export function montarObjeto(o: Pick<Objeto, "tipo" | "cor" | "madeira">, altura: number, estilo?: Estilo, /** cor das folhas das plantas do jardim */ folha?: string): Baldes {
+  const d = CATALOGO[o.tipo]; if (d.malhas) return d.malhas; const B: Baldes = new Map(), b = (m: string, c: string) => { const g = pega(B, ((estilo ?? d.estilo) === "realista" ? REAIS : MATERIAIS)[m]); g.tom = m === "madeira" && o.madeira ? naMadeira(tomDe(c), tomDe(o.madeira)) : folha && d.grupo === "jardim" && FOLHAS.includes(c) ? naFolha(tomDe(c), tomDe(folha)) : tomDe(c); return g; };
   const pena: Pena = { cor: o.cor ?? d.cor ?? "#888888", alturaAndar: altura, cx: (m, c, x0, y0, z0, x1, y1, z1) => b(m, c).caixa(x0, y0, z0, x1, y1, z1), torno: (m, c, x, z, p, n = 14) => b(m, c).torno(x, z, p, n), disco: (m, c, x, z, r, y0, y1, n = 16) => b(m, c).torno(x, z, [[0, y0], [r, y0], [r, y1], [0, y1]], n) };
   d.montar(pena); return B;
 }
@@ -129,7 +131,7 @@ export function montarAndar(p: Projeto, i: number, o: Opcoes): Baldes {
   for (const q of an.objetos) {
     const d = def(q); if (!d || d.malhas || o.sem?.has(q.id)) continue; // as importadas são instâncias, no motor
     if (o.telhado && coberto(p, an, q.x, q.y)) continue; // sob o telhado ninguém vê
-    const h = d.grupo === "estrutura" ? Math.min(peDireito(p, i, q.x, q.y), o.corte) : an.altura; for (const [k, g] of montarObjeto(q, h / (d.grupo === "estrutura" ? q.escala : 1))) pega(B, k).juntar(g, q.x * Q, y0 + apoio(an, q, p.caminhos), q.y * Q, q.giro, q.escala, o.luz);
+    const h = d.grupo === "estrutura" ? Math.min(peDireito(p, i, q.x, q.y), o.corte) : an.altura; for (const [k, g] of montarObjeto(q, h / (d.grupo === "estrutura" ? q.escala : 1), undefined, p.cores?.arvores)) pega(B, k).juntar(g, q.x * Q, y0 + apoio(an, q, p.caminhos), q.y * Q, q.giro, q.escala, o.luz);
   } return B;
 }
 function montarParte(p: Projeto, i: number, o: Opcoes): Baldes {
