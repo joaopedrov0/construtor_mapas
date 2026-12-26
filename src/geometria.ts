@@ -7,7 +7,7 @@ import { abertura, ladoDe } from "./aberturas";
 import { estiloDe, telhadoDe } from "./estilos";
 import { ALTURA_BAIXA, capa, cerca, vazada } from "./baixas";
 import { lance, subtrai, vaos } from "./escadas";
-import { apoio, def } from "./objetos";
+import { apoio, def, ehPlanta } from "./objetos";
 import { sustentar } from "./sustento";
 import { telhados } from "./telhados";
 import { andarDoTelhado, desenhaNoTelhado, lembra, superficie } from "./noTelhado";
@@ -129,9 +129,9 @@ export function montarAndar(p: Projeto, i: number, o: Opcoes): Baldes {
   const cs = casas(p), B = cs ? new Map() as Baldes : montarParte(p, i, o); if (cs) for (const c of cs) for (const [k, g] of montarParte(c.p, i, o)) pega(B, k).subir(g, c.y);
   const an = p.andares[i], y0 = base(p, i) + .02;
   for (const q of an.objetos) {
-    const d = def(q); if (!d || d.malhas || o.sem?.has(q.id)) continue; // as importadas são instâncias, no motor
+    const d = def(q); if (!d || d.malhas || o.sem?.has(q.id) || p.onde === "mar" && ehPlanta(q)) continue; // as importadas são instâncias, no motor
     if (o.telhado && coberto(p, an, q.x, q.y)) continue; // sob o telhado ninguém vê
-    const h = d.grupo === "estrutura" ? Math.min(peDireito(p, i, q.x, q.y), o.corte) : an.altura; for (const [k, g] of montarObjeto(q, h / (d.grupo === "estrutura" ? q.escala : 1), undefined, p.cores?.arvores)) pega(B, k).juntar(g, q.x * Q, y0 + apoio(an, q, p.caminhos), q.y * Q, q.giro, q.escala, o.luz);
+    const h = d.grupo === "estrutura" ? Math.min(peDireito(p, i, q.x, q.y), o.corte) : an.altura; for (const [k, g] of montarObjeto(q, h / (d.grupo === "estrutura" ? q.escala : 1), undefined, p.vida?.neve && ehPlanta(q) ? "#c9d2d6" : p.cores?.arvores)) pega(B, k).juntar(g, q.x * Q, y0 + apoio(an, q, p.caminhos), q.y * Q, q.giro, q.escala, o.luz);
   } return B;
 }
 function montarParte(p: Projeto, i: number, o: Opcoes): Baldes {

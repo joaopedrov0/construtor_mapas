@@ -1,6 +1,7 @@
 /** Texturas repetíveis: as desenhadas por código (estilizadas) e as fotografadas, de `conjuntos/Realista/materiais`. */
 import * as THREE from "three";
 import { REAIS } from "./estilos";
+import { NUBLADO } from "./vida";
 const N = 512;
 /** Metros cobertos por uma repetição de cada textura. */
 export const ESCALA = 3;
@@ -73,14 +74,37 @@ function imagem(u: string, tamanho: number, cor: boolean) {
 }
 const mats = new Map<string, THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>();
 /** Mapas de luz dos andares, um abaixo do outro na mesma textura, divididos por todos os materiais. */
-export const MAX_LUZ = 24, luz = { uLuz: { value: null as THREE.Texture | null }, /** de que lado a luz vem: deslocamento até a chama, em metros, somado em xy; total em z */ uLuzLado: { value: null as THREE.Texture | null }, uLuzN: { value: 0 }, /** área em metros, parte da textura (e de que casa é: as luzes de casas diferentes se somam) e faixa de altura de cada andar; `z` é em quantos metros, abaixo do piso, a luz some */ uLuzArea: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector4(0, 0, 1, 1)) }, uLuzParte: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector3(0, 1, 0)) }, uLuzFaixa: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector3(1, 0, 0)) } };
+export const MAX_LUZ = 24, luz = { uLuz: { value: null as THREE.Texture | null }, /** de que lado a luz vem: deslocamento até a chama, em metros, somado em xy; total em z */ uLuzLado: { value: null as THREE.Texture | null }, uLuzN: { value: 0 }, /** área em metros, parte da textura (e de que casa é: as luzes de casas diferentes se somam) e faixa de altura de cada andar; `z` é em quantos metros, abaixo do piso, a luz some */ uLuzArea: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector4(0, 0, 1, 1)) }, uLuzParte: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector3(0, 1, 0)) }, uLuzFaixa: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector3(1, 0, 0)) }, /** meio e lado da ilha, em metros; o último diz onde o mapa fica: 0 em terra, 1 no céu, 2 no mar */ uIlhaC: { value: new THREE.Vector4(0, 0, 1, 0) }, uTempo: { value: 0 } };
 /** Paredes leem o mapa um pouco à frente da face, para receber só a luz do lado delas. */
 export function comLuz(m: THREE.MeshLambertMaterial) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, luz);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLuzP; varying vec3 vLuzN;").replace("#include <project_vertex>", "#include <project_vertex>\nmat4 luzM = modelMatrix;\n#ifdef USE_INSTANCING\nluzM = modelMatrix * instanceMatrix;\n#endif\nvLuzP = (luzM * vec4(transformed, 1.)).xyz; vLuzN = mat3(luzM) * normal;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vLuzP; varying vec3 vLuzN; uniform sampler2D uLuz; uniform sampler2D uLuzLado; uniform int uLuzN; uniform vec4 uLuzArea[${MAX_LUZ}]; uniform vec3 uLuzParte[${MAX_LUZ}]; uniform vec3 uLuzFaixa[${MAX_LUZ}];`).replace("#include <opaque_fragment>", `float luzCasa = -9.; for (int i = 0; i < ${MAX_LUZ}; i++) { if (i >= uLuzN) break; if (uLuzParte[i].z == luzCasa || vLuzP.y < uLuzFaixa[i].x || vLuzP.y > uLuzFaixa[i].y) continue; vec3 ln = normalize(vLuzN); vec2 lu = (vLuzP.xz + ln.xz * .12 - uLuzArea[i].xy) / uLuzArea[i].zw; if (all(greaterThan(lu, vec2(0.))) && all(lessThan(lu, vec2(1.)))) { lu.y = uLuzParte[i].x + lu.y * uLuzParte[i].y; float pe = texelFetch(uLuz, ivec2(lu * vec2(textureSize(uLuz, 0))), 0).a; if (pe <= 0. || (uLuzParte[i].z < 0. ? vLuzP.y < pe - 64.25 : vLuzP.y > pe - 64.2)) { vec3 de = textureLod(uLuzLado, lu, 0.).rgb; float deite = abs(ln.y), costas = deite < .9 && de.z > 1e-5 ? mix(smoothstep(-.34, -.2, dot(normalize(ln.xz), de.xy) / de.z), 1., deite) : 1.; outgoingLight += diffuseColor.rgb * textureLod(uLuz, lu, 0.).rgb * mix(.85, 1., deite) * costas * (uLuzFaixa[i].z > 0. ? clamp((vLuzP.y - uLuzFaixa[i].x) / uLuzFaixa[i].z, 0., 1.) : 1.); } } luzCasa = uLuzParte[i].z; }\n#include <opaque_fragment>`); };
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vLuzP; varying vec3 vLuzN; uniform sampler2D uLuz; uniform sampler2D uLuzLado; uniform int uLuzN; uniform vec4 uLuzArea[${MAX_LUZ}]; uniform vec3 uLuzParte[${MAX_LUZ}]; uniform vec3 uLuzFaixa[${MAX_LUZ}]; uniform vec4 uIlhaC; uniform float uTempo;
+float vnM(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }`).replace("#include <opaque_fragment>", `float luzCasa = -9.; for (int i = 0; i < ${MAX_LUZ}; i++) { if (i >= uLuzN) break; if (uLuzParte[i].z == luzCasa || vLuzP.y < uLuzFaixa[i].x || vLuzP.y > uLuzFaixa[i].y) continue; vec3 ln = normalize(vLuzN); vec2 lu = (vLuzP.xz + ln.xz * .12 - uLuzArea[i].xy) / uLuzArea[i].zw; if (all(greaterThan(lu, vec2(0.))) && all(lessThan(lu, vec2(1.)))) { lu.y = uLuzParte[i].x + lu.y * uLuzParte[i].y; float pe = texelFetch(uLuz, ivec2(lu * vec2(textureSize(uLuz, 0))), 0).a; if (pe <= 0. || (uLuzParte[i].z < 0. ? vLuzP.y < pe - 64.25 : vLuzP.y > pe - 64.2)) { vec3 de = textureLod(uLuzLado, lu, 0.).rgb; float deite = abs(ln.y), costas = deite < .9 && de.z > 1e-5 ? mix(smoothstep(-.34, -.2, dot(normalize(ln.xz), de.xy) / de.z), 1., deite) : 1.; outgoingLight += diffuseColor.rgb * textureLod(uLuz, lu, 0.).rgb * mix(.85, 1., deite) * costas * (uLuzFaixa[i].z > 0. ? clamp((vLuzP.y - uLuzFaixa[i].x) / uLuzFaixa[i].z, 0., 1.) : 1.); } } luzCasa = uLuzParte[i].z; }
+if (uIlhaC.w > 1.5) { vec2 mq = vLuzP.xz + vLuzP.y * .4; float ma = 1. - abs(vnM(mq * .55 + uTempo * .16) - vnM(mq * .65 - uTempo * .13 + 7.)), mb = 1. - abs(vnM(mq * 1.3 - uTempo * .2 + 3.) - vnM(mq * 1.15 + uTempo * .17)); outgoingLight *= .88 + .6 * pow(ma, 14.) + .28 * pow(mb, 12.); }
+#include <opaque_fragment>`); };
   return m;
 }
+/** Nuvens, neve e o recorte da ilha: valem para o que está ao ar livre. */
+export const tempo = { uIlhaT: { value: null as THREE.Texture | null }, uNuv: { value: [] as THREE.Vector4[] }, uNuvA: { value: new Float32Array(1) }, uNuvS: { value: new THREE.Vector3() }, uNeva: { value: 0 } };
+/** `mole`: chão que no fundo do mar vira areia. `solo` e `agua` só são recortados pela beira da ilha; na água não se junta neve. */
+export function comTempo(m: THREE.MeshLambertMaterial, tipo: "mole" | "solo" | "agua" | "telha" | "folha") {
+  const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(), chao = tipo === "mole" || tipo === "solo" || tipo === "agua"; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); Object.assign(s.uniforms, tempo);
+    s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", "uniform sampler2D uIlhaT;\n" + NUBLADO + "uniform sampler2D uLuz;");
+    if (chao) s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uIlhaC.w > .5 && uIlhaC.w < 1.5) { vec2 bd = (vLuzP.xz - uIlhaC.xy) / uIlhaC.z; if (length(bd) > texture2D(uIlhaT, vec2(atan(bd.y, bd.x) / 6.2831853 + .5, .5)).r) discard; }");
+    s.fragmentShader = s.fragmentShader.replace("#include <lights_lambert_fragment>", `${tipo === "mole" ? "if (uIlhaC.w > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.46, .39, .24), vec3(.06, .13, .08), smoothstep(.4, .75, vnM(vLuzP.xz * .11) * .6 + vnM(vLuzP.xz * .5) * .4)) * (.75 + .5 * vnM(vLuzP.xz * 5.)) * diffuse, .8);" : ""}
+      ${tipo === "agua" ? "" : `if (uNeva > 0.) { float nt = vnM(vLuzP.xz * .8) * .6 + vnM(vLuzP.xz * 3.7 + 5.) * .4, nq = smoothstep(.85, .3, nt - uNeva * .55 + .1) * min(1., uNeva * 1.4) * ${tipo === "folha" ? ".52" : "smoothstep(.4, .75, normalize(vLuzN).y)"}; vec3 nc = vec3(.80, .85, .92) * (.93 + .1 * nt) * diffuse;
+      #ifdef USE_COLOR
+      nc *= clamp(dot(vColor.rgb, vec3(.55)), .5, 1.);
+      #endif
+      diffuseColor.rgb = mix(diffuseColor.rgb, nc, nq * .94); }`}
+      diffuseColor.rgb *= nublado(vLuzP.xz);\n#include <lights_lambert_fragment>`); };
+  m.customProgramCacheKey = () => chave + "tempo" + tipo; return m;
+}
+const doChao = (nome: string) => /agua/.test(nome) ? "agua" : /calcamento|rocha/.test(nome) ? "solo" : "mole";
+const nevadas = new Map<string, THREE.Material>();
+/** As folhas de uma planta com neve em cima. */
+export function nevada(k: string) { const a = material(k) as THREE.MeshLambertMaterial; if (!(a.alphaTest > 0)) return k; const n = k + "^neve"; if (nevadas.get(n) !== a) { nevadas.set(n, a); const m = a.clone(); m.onBeforeCompile = a.onBeforeCompile; m.customProgramCacheKey = a.customProgramCacheKey; registrar(n, comTempo(m, "folha")); } return n; }
 // ---- tonalidade: "material~#rrggbb" troca a cor média da textura e mantém as fiadas, os veios e o relevo
 const medias = new WeakMap<THREE.Texture, { value: THREE.Vector3 }>();
 /** Cor média da textura, em valores lineares. */
@@ -96,14 +120,14 @@ export function comTinta(m: THREE.MeshLambertMaterial, cor: string) {
 }
 export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBasicMaterial {
   let m = mats.get(nome); if (m) return m; const til = nome.indexOf("~");
-  if (til > 0) { const b = material(nome.slice(0, til)), cor = nome.slice(til + 1); m = cor[0] === "v" || !b.map ? b : comTinta(new THREE.MeshLambertMaterial({ map: b.map, normalMap: (b as THREE.MeshLambertMaterial).normalMap ?? null, vertexColors: true }), cor); mats.set(nome, m!); return m!; }
+  if (til > 0) { const b = material(nome.slice(0, til)), cor = nome.slice(til + 1); m = cor[0] === "v" || !b.map ? b : comTinta(new THREE.MeshLambertMaterial({ map: b.map, normalMap: (b as THREE.MeshLambertMaterial).normalMap ?? null, vertexColors: true }), cor); if (m !== b && nome.startsWith("telhado")) comTempo(m as THREE.MeshLambertMaterial, "telha"); mats.set(nome, m!); return m!; }
   const id = real(nome);
   if (nome === "vidro") m = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: .55 });
   else if (nome === "vidro:aceso") m = new THREE.MeshBasicMaterial({ color: 0xffcf85, transparent: true, opacity: .9 });
   else if (nome === "obj:fogo") m = new THREE.MeshBasicMaterial({ vertexColors: true });
   else if (id) { const k = REAIS.get(id)!.tamanho; m = comLuz(new THREE.MeshLambertMaterial({ map: imagem(url(id), k, true), normalMap: imagem(url(id, "_relevo"), k, false), vertexColors: true })); }
   else { const t = new THREE.CanvasTexture(tela(nome)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m = comLuz(new THREE.MeshLambertMaterial({ map: t, vertexColors: true })); }
-  mats.set(nome, m); return m;
+  if (nome === "obj:copa" || nome.startsWith("telhado")) comTempo(m as THREE.MeshLambertMaterial, nome === "obj:copa" ? "folha" : "telha"); mats.set(nome, m); return m;
 }
 // ---- terrenos sem repetição visível
 /** Cada canto de uma malha de triângulos sorteia um pedaço da textura, e os três vizinhos se emendam; `nuvem` clareia e escurece áreas largas. */
@@ -121,7 +145,7 @@ export function comSolta(m: THREE.MeshLambertMaterial, nome: string) {
   const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(), mistura = !/calcamento/.test(nome); m.onBeforeCompile = (s, r) => { antes.call(m, s, r); let f = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= texture2D(map, vMapUv);");
     if (mistura) f = f.replace("texture2D(map, vMapUv)", "solta(map, vMapUv, dFdx(vMapUv), dFdy(vMapUv), pesoSolo)").replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replaceAll("texture2D( normalMap, vNormalMapUv )", "soltaCom(normalMap, vNormalMapUv, pesoSolo)"));
     s.fragmentShader = f.replace("uniform sampler2D uLuz;", (f.includes("vec3 soltaLados(") ? "" : SOLTA) + "uniform sampler2D uLuz;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= nuvem(vLuzP.xz);"); };
-  m.customProgramCacheKey = () => chave + "solta" + mistura; return m;
+  m.customProgramCacheKey = () => chave + "solta" + mistura; return comTempo(m, doChao(nome));
 }
 /** Terreno com relevo: nas encostas íngremes aparece rocha, e as linhas de altura são opcionais. */
 export const curvas = { uCurvas: { value: 0 } };

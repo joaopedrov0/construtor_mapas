@@ -18,6 +18,8 @@ function pisoDe(an: Andar, o: Objeto, pontes?: Caminho[]) {
 /** Altura, em metros acima do piso do andar, onde o objeto se apoia. Pequenos pousam no móvel mais alto que estiver embaixo. */
 export function apoio(an: Andar, o: Objeto, pontes?: Caminho[]): number { let h = pisoDe(an, o, pontes); if (def(o).grupo !== "pequeno") return h; for (const m of an.objetos) { const d = def(m); if (m.id !== o.id && d && d.apoio !== undefined && sobre(m, o)) h = Math.max(h, pisoDe(an, m, pontes) + d.apoio * m.escala); } return h; }
 /** Pequenos que estão em cima do móvel e devem acompanhá-lo. */
+/** Árvores e arbustos: no fundo do mar, viram algas e corais. */
+export const ehPlanta = (o: Objeto) => { const d = def(o); return d?.grupo === "jardim" && /árvore|carvalho|pinheiro|palmeira|arbusto|sebe|cerca viva|samambaia/i.test(d.nome) && !/toco|tronco/i.test(d.nome); };
 export const emCima = (an: Andar, m: Objeto) => def(m).apoio === undefined ? [] : an.objetos.filter(o => o.id !== m.id && def(o)?.grupo === "pequeno" && sobre(m, o));
 /** Move ou gira um objeto, levando junto o que está em cima. */
 export function transformar(an: Andar, id: string, n: Partial<Pick<Objeto, "x" | "y" | "giro">>): Andar {

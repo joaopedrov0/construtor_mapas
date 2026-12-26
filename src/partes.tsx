@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CONJUNTOS, COR_NATURAL, igual, limpas, so, type Conjuntos, type Cores, type Tinta } from "./cores";
 import { Icone } from "./icones";
+import type { Onde } from "./ilha";
+import { EFEITOS, vidaDe, type Vida } from "./vida";
 import { lerItem, tirarItem, type Envio } from "./correio";
 /** Mapa que veio de outro editor (`?trazer`), aberto só depois da confirmação. */
 export function Chegada({ chave, oque, atual, pendente, salvar, abrir }: { chave: string; oque: string; atual: string; pendente: boolean; salvar: () => void; abrir: (e: Envio) => void }) {
@@ -18,3 +20,12 @@ export function PainelCores({ c = {}, tintas, conjuntos = CONJUNTOS, natural = C
     <div className="cores">{tintas.map(([t, n]) => <div key={t}><label><input type="color" aria-label={`Cor: ${n.toLowerCase()}`} value={c[t] ?? natural[t]} onChange={e => muda({ ...c, [t]: e.target.value }, t)} />{n}</label>{c[t] && <button className="ic" aria-label={`${n}: voltar à cor natural`} title="Voltar à cor natural" onClick={() => por(limpas({ ...c, [t]: undefined }))}><Icone n="desf" t={15} /></button>}</div>)}</div>
     {brilha && <div className="controles"><Barra rotulo="Brilho da água" valor={c.brilho ?? 0} min={0} max={1} passo={.05} texto={c.brilho ? `${Math.round(c.brilho * 100)}%` : "Sem"} mudar={brilho => por(limpas({ ...c, brilho }), "brilho")} /></div>}</>;
 }
+/** Pássaros, nuvens, neve e o resto: cada efeito com a própria quantidade. */
+export function PainelVida({ v = {}, andando, animar, dica, por }: { v?: Vida; andando: boolean; animar: (v: boolean) => void; dica?: string; por: (v?: Vida, junto?: string) => void }) {
+  return <><div className="controles">{EFEITOS.map(([k, n]) => <Barra key={k} rotulo={n} valor={v[k] ?? 0} min={0} max={1} passo={.05} texto={v[k] ? `${Math.round(v[k]! * 100)}%` : "Sem"} mudar={x => por(vidaDe({ ...v, [k]: x }), "vida" + k)} />)}</div>
+    <div className="opcoes" style={{ marginTop: 8 }}><label className="marca"><input type="checkbox" checked={andando} onChange={e => animar(e.target.checked)} />Em movimento</label><button className="fraco" disabled={!Object.keys(v).length} onClick={() => por()}>Tirar tudo</button></div>{dica && <p className="dica">{dica}</p>}</>;
+}
+/** Em terra, em uma ilha no céu ou no fundo do mar. */
+export function PainelOnde({ v, por, rotulo }: { v?: Onde; por: (v?: Onde) => void; rotulo: string }) { return <div className="opcoes" role="group" aria-label={rotulo}>{([[undefined, "Em terra"], ["ceu", "Ilha no céu"], ["mar", "Fundo do mar"]] as const).map(([k, n]) => <button key={n} aria-pressed={v === k} onClick={() => por(k)}>{n}</button>)}</div>; }
+/** Abas dentro de um painel. */
+export function Partes<T extends string>({ l, v, por }: { l: [T, string][]; v: T; por: (v: T) => void }) { return <div className="opcoes" role="group" aria-label="O que ajustar">{l.map(([k, n]) => <button key={k} aria-pressed={v === k} onClick={() => por(k)}>{n}</button>)}</div>; }

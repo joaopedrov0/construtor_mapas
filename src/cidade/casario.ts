@@ -1,6 +1,7 @@
 /** Ergue a cidade a partir do traçado: vielas nos quarteirões grandes, casas nos dois lados das ruas, portões, pontes, árvores e gente. A mesma cidade dá sempre o mesmo resultado. */
 import { fbm } from "../regiao/terreno";
-import { anda, ritmoDe, traco, type Cidade, type Ponto, type TipoBairro, type TipoMarco, type Via } from "./modelo";
+import { foraDaIlha, anda, ritmoDe, traco, type Cidade, type Ponto, type TipoBairro, type TipoMarco, type Via } from "./modelo";
+import { lerDano, pintarDanos } from "./danos";
 import { aoTrecho, type Chao } from "./chao";
 export interface Casa { x: number; y: number; /** a frente aponta para (sen, cos) */ giro: number; w: number; d: number; h: number; /** altura do piso */ y0: number; /** quanto a parede desce até o chão */ pe: number; tipo: TipoBairro; sorte: number; /** cumeeira virada para a rua */ vira: boolean; andares: number }
 export interface Trecho { x: number; y: number; giro: number; l: number; y0: number; pe: number }
@@ -33,7 +34,8 @@ export function movimentar(c: Cidade, t: Chao): Uint8Array {
   for (const v of c.vias) if (v.tipo === "estrada" || v.tipo === "avenida") passear(traco(v), k * .7, (x, y) => { const o = Math.min(MOV - 1, Math.floor(y / k)) * MOV + Math.min(MOV - 1, Math.floor(x / k)); if (o >= 0) [.02, .3, .28, .06].forEach((q, p) => { g[p][o] = Math.max(g[p][o], q); }); });
   const raio = Math.max(1, Math.round(9 / k)); for (const l of g) for (let v = 0; v < 2; v++) { for (const [dx, dy] of [[1, 0], [0, 1]]) { for (let j = 0; j < MOV; j++) for (let i = 0; i < MOV; i++) { let s = 0, n = 0; for (let q = -raio; q <= raio; q++) { const a = i + dx * q, b = j + dy * q; if (a >= 0 && b >= 0 && a < MOV && b < MOV) { s += l[b * MOV + a]; n++; } } tmp[j * MOV + i] = s / n; } l.set(tmp); } }
   for (const m of c.marcos) if (m.tipo !== "area") { const q = ritmoDe(m), R = RAIO[m.tipo] * (m.tamanho ?? 1) + 26; for (let j = Math.max(0, Math.floor((m.y - R) / k)); j < Math.min(MOV, (m.y + R) / k); j++) for (let i = Math.max(0, Math.floor((m.x - R) / k)); i < Math.min(MOV, (m.x + R) / k); i++) { const d = Math.hypot((i + .5) * k - m.x, (j + .5) * k - m.y) / R; if (d >= 1) continue; const f = Math.min(1, (1 - d) * 2.2), o = j * MOV + i; for (let p = 0; p < 4; p++) g[p][o] = g[p][o] * (1 - f) + (q[p] >= g[p][o] ? q[p] : (q[p] + g[p][o]) / 2) * f; } }
-  for (let i = 0; i < MOV * MOV; i++) for (let p = 0; p < 4; p++) r[i * 4 + p] = Math.round(g[p][i] * 255); return r;
+  for (let i = 0; i < MOV * MOV; i++) for (let p = 0; p < 4; p++) r[i * 4 + p] = Math.round(g[p][i] * 255);
+  if (c.danos?.length) { const d = pintarDanos(c.danos, c.lado); for (let j = 0; j < MOV; j++) for (let i = 0; i < MOV; i++) { const [q, f] = lerDano(d, c.lado, (i + .5) * k, (j + .5) * k), v = Math.max(0, 1 - q * 1.1 - f * 1.6); if (v < 1) for (let p = 0; p < 4; p++) r[(j * MOV + i) * 4 + p] *= v; } } return r;
 }
 
 /** Uma ponte em cada travessia: começa onde a margem para de subir, não na beira da água, e liga os dois lados na altura de cada um. */
@@ -49,16 +51,16 @@ export function pontesDe(p: Ponto[], w: number, em: (x: number, y: number) => nu
 export function noTabuleiro(pontes: Ponte[], x: number, y: number): number { let m = -Infinity; for (const q of pontes) for (let i = 1; i < q.p.length; i++) { const a = q.p[i - 1], b = q.p[i]; if (Math.abs(a.x - x) > q.w || Math.abs(a.y - y) > q.w || aoTrecho(x, y, a, b) > q.w / 2) continue; const dx = b.x - a.x, dy = b.y - a.y, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); m = Math.max(m, q.z[i - 1] + (q.z[i] - q.z[i - 1]) * u); } return m; }
 
 export function erguer(c: Cidade, t: Chao): Obra {
-  const o = new Ocupado(c.lado), tipos = new Map(c.bairros.map(b => [b.n, b.tipo])), tipoEm = (x: number, y: number) => tipos.get(t.bairro(x, y)), ruas = c.vias.filter(v => anda(v.tipo)).map(v => ({ v, p: traco(v) })), muralhas = c.vias.filter(v => v.tipo === "muralha").map(v => ({ v, p: traco(v) }));
-  for (let j = 0; j < o.n; j++) for (let i = 0; i < o.n; i++) if (t.em((i + .5) / o.k, (j + .5) / o.k) < .3) o.d[j * o.n + i] = 3;
+  const o = new Ocupado(c.lado), tipos = new Map(c.bairros.map(b => [b.n, b.tipo])), tipoEm = (x: number, y: number) => tipos.get(t.bairro(x, y)), ruas = c.vias.filter(v => anda(v.tipo)).map(v => ({ v, p: traco(v) })), muralhas = c.vias.filter(v => v.tipo === "muralha").map(v => ({ v, p: traco(v) })), fora = (x: number, y: number) => foraDaIlha(c.onde, c.lado, x, y, 5);
+  for (let j = 0; j < o.n; j++) for (let i = 0; i < o.n; i++) if (t.em((i + .5) / o.k, (j + .5) / o.k) < .3 || fora((i + .5) / o.k, (j + .5) / o.k)) o.d[j * o.n + i] = 3;
   // muralha: pedaços retos, torres e um portão em cada rua que a atravessa
   const portoes: Obra["portoes"] = [], muros: Trecho[] = [], torres: Ponto[] = [];
   for (const m of muralhas) {
-    o.risco(m.p, m.v.largura + 7, 4, 0); for (const r of ruas) for (let i = 1; i < m.p.length; i++) for (let j = 1; j < r.p.length; j++) { const q = cruza(m.p[i - 1], m.p[i], r.p[j - 1], r.p[j]); if (q && !portoes.some(k => Math.hypot(k.x - q.x, k.y - q.y) < 14)) portoes.push({ ...q, giro: -Math.atan2(m.p[i].y - m.p[i - 1].y, m.p[i].x - m.p[i - 1].x), w: r.v.largura }); }
+    o.risco(m.p, m.v.largura + 7, 4, 0); for (const r of ruas) for (let i = 1; i < m.p.length; i++) for (let j = 1; j < r.p.length; j++) { const q = cruza(m.p[i - 1], m.p[i], r.p[j - 1], r.p[j]); if (q && !fora(q.x, q.y) && !portoes.some(k => Math.hypot(k.x - q.x, k.y - q.y) < 14)) portoes.push({ ...q, giro: -Math.atan2(m.p[i].y - m.p[i - 1].y, m.p[i].x - m.p[i - 1].x), w: r.v.largura }); }
     passear(m.p, 5, (x, y, dx, dy) => { if (o.em(x, y) === 3 || portoes.some(k => Math.hypot(k.x - x, k.y - y) < k.w / 2 + 5)) return; const a = t.em(x - dx * 2.5, y - dy * 2.5), b = t.em(x + dx * 2.5, y + dy * 2.5); muros.push({ x, y, giro: -Math.atan2(dy, dx), l: 5.25, y0: Math.max(a, b), pe: Math.abs(a - b) + 1.5 }); });
     passear(m.p, 46, (x, y) => { if (o.em(x, y) !== 3 && !portoes.some(k => Math.hypot(k.x - x, k.y - y) < 17)) torres.push({ x, y }); }, 1);
   }
-  const pontes = ruas.flatMap(r => pontesDe(r.p, r.v.largura + 1.2, (x, y) => t.em(x, y))); for (const q of pontes) o.risco(q.p, q.w + 2, 3);
+  const pontes = ruas.flatMap(r => pontesDe(r.p, r.v.largura + 1.2, (x, y) => t.em(x, y))).filter(q => !q.p.some(p => fora(p.x, p.y))); for (const q of pontes) o.risco(q.p, q.w + 2, 3);
   for (const r of ruas) o.risco(r.p, r.v.largura, 1); for (const m of c.marcos) if (m.tipo !== "area") o.trecho(m, m, RAIO[m.tipo] * (m.tamanho ?? 1), 5, 0); for (const v of c.vazios) o.trecho(v, v, v.r, 6, 0);
 
   // vielas: corta o ponto mais longe de qualquer rua até não sobrar quarteirão grande demais
@@ -87,10 +89,10 @@ export function erguer(c: Cidade, t: Chao): Obra {
 
   // árvores: matas pintadas, jardins e quintais
   const arvores: Obra["arvores"] = [], dA = c.lado / Math.min(230, c.lado / 5.2), nA = Math.floor(c.lado / dA); for (let j = 0; j < nA; j++) for (let i = 0; i < nA; i++) { const a = acaso(i, j, 21), x = (i + .1 + a * .8) * dA, y = (j + .1 + acaso(i, j, 22) * .8) * dA, tp = tipoEm(x, y), q = Math.max(t.mata(x, y) * 1.05, tp === "jardim" ? .42 : tp === "nobre" ? .3 : tp === "sagrado" ? .2 : tp === "praca" ? .03 : tp && tp !== "porto" ? .1 : .012); if (acaso(i, j, 23) > q || t.em(x, y) < .9) continue; let livre = true; for (let g = 0; g < 6; g++) if (o.em(x + Math.cos(g) * 1.8, y + Math.sin(g) * 1.8) % 6 !== 0) livre = false; if (livre && arvores.length < 24000) arvores.push({ x, y, t: .75 + acaso(i, j, 24) * .6, cone: fbm(x / 120 + 7, y / 120, 3) > .56 && !tp }); }
-  const postes: Ponto[] = []; for (const r of ruas) if (r.v.tipo !== "estrada") passear(r.p, r.v.tipo === "avenida" ? 24 : 34, (x, y, dx, dy, s) => { const k = Math.round(s / 24) % 2 ? 1 : -1, px = x - dy * k * (r.v.largura / 2 - .3), py = y + dx * k * (r.v.largura / 2 - .3), tp = tipoEm(x, y); if (tp && tp !== "pobre" && t.em(px, py) > .5) postes.push({ x: px, y: py }); });
+  const postes: Ponto[] = []; for (const r of ruas) if (r.v.tipo !== "estrada") passear(r.p, r.v.tipo === "avenida" ? 24 : 34, (x, y, dx, dy, s) => { const k = Math.round(s / 24) % 2 ? 1 : -1, px = x - dy * k * (r.v.largura / 2 - .3), py = y + dx * k * (r.v.largura / 2 - .3), tp = tipoEm(x, y); if (tp && tp !== "pobre" && t.em(px, py) > .5 && !fora(px, py)) postes.push({ x: px, y: py }); });
 
   // gente: cada pessoa anda em um pedaço de rua e só aparece quando o movimento passa da `ordem` dela
-  const movimento = movimentar(c, t), g: number[] = [], poe = (x: number, y: number, dx: number, dy: number, menos: number) => { const s = acaso(x, y, 31); g.push(x, y, dx, dy, Math.min(1.2, .04 + acaso(x, y, 32) * menos), s); };
+  const movimento = movimentar(c, t), g: number[] = [], poe = (x: number, y: number, dx: number, dy: number, menos: number) => { if (fora(x, y)) return; const s = acaso(x, y, 31); g.push(x, y, dx, dy, Math.min(1.2, .04 + acaso(x, y, 32) * menos), s); };
   for (const r of todas) { const dentro = r.v.tipo !== "estrada"; passear(r.p, r.v.tipo === "avenida" ? .95 : r.v.tipo === "rua" ? 1.5 : dentro ? 3 : 7, (x, y, dx, dy) => { const u = (acaso(x, y, 33) - .5) * (r.v.largura - 1), l = (6 + acaso(x, y, 34) * 16) * (acaso(x, y, 35) < .5 ? 1 : -1); poe(x - dy * u, y + dx * u, dx * l, dy * l, dentro ? 1.05 : 1.3); }); }
   const nG = Math.floor(c.lado / 2.6); for (let j = 0; j < nG; j++) for (let i = 0; i < nG; i++) { const x = (i + acaso(i, j, 41)) * 2.6, y = (j + acaso(i, j, 42)) * 2.6, tp = tipoEm(x, y); if ((tp === "praca" || tp === "jardim" && acaso(i, j, 43) < .1) && o.em(x, y) === 0) { const a = acaso(i, j, 44) * 6.28, l = 3 + acaso(i, j, 45) * 6; poe(x, y, Math.cos(a) * l, Math.sin(a) * l, 1.05); } }
   for (const m of c.marcos) if (m.tipo !== "area") { const R = RAIO[m.tipo] * (m.tamanho ?? 1), n = m.tipo === "mercado" ? 150 : m.tipo === "arena" ? 130 : Math.round(12 + R * .9); for (let i = 0; i < n; i++) { const a = acaso(m.x + i, m.y, 51) * 6.28, d = m.tipo === "mercado" ? R * Math.sqrt(acaso(m.x, m.y + i, 52)) : m.tipo === "arena" ? R * .4 * acaso(m.x, m.y + i, 52) : R * (.98 + acaso(m.x, m.y + i, 52) * .3), x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d; if (t.em(x, y) > .4 && o.em(x, y) !== 2) poe(x, y, -Math.sin(a) * 2.5, Math.cos(a) * 2.5, 1.05); } }

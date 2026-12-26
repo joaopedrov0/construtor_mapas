@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { beiras } from "./caminhos";
 import { ehPonte } from "./pontes";
 import { lerChave, limites, QUADRADO as Q, type Andar, type Efeitos, type FiltroCor, type Projeto } from "./modelo";
-import { comLuz, comSolta, SOLTA } from "./texturas";
+import { comLuz, comSolta, comTempo, SOLTA } from "./texturas";
 
 export const FILTROS: [FiltroCor, string][] = [["quente", "Quente"], ["frio", "Frio"], ["sombrio", "Sombrio"], ["encantado", "Encantado"], ["sepia", "Sépia"], ["pb", "Preto e branco"], ["antigo", "Mapa antigo"]];
 export const temAcabamento = (e?: Efeitos) => !!e && !!(e.filtro || e.grao || e.vinheta);
@@ -36,10 +36,13 @@ function gotas() { const g = new THREE.InstancedBufferGeometry(), d = new Float3
 /** Folhas e bruma de uma vista: usam a mesma malha do terreno, então acompanham o relevo. */
 export class Mantos {
   grupo = new THREE.Group(); private uOnde = { value: null as THREE.Texture | null }; private uOndeArea = { value: new THREE.Vector4(0, 0, 1, 1) }; private feito: unknown[] = []; private nevoa: THREE.Mesh[] = []; private grama = new Map<string, THREE.Mesh[]>(); private uNevoa = { value: 0 }; private uGrama = { value: 0 }; private uChuva = { value: 0 }; private poca: THREE.Mesh | null = null; private riscos: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; /** a grade do editor aparece sobre as folhas */ uGrade = { value: 0 };
+  get teto() { return this.uOnde.value; } get areaDoTeto() { return this.uOndeArea.value; }
+  /** Refaz a máscara de construções, caminhos, tetos e água, se algo dela mudou. */
+  mapear(p: Projeto, andares: Andar[], cobertos = andares) { const de = [p.caminhos, p.ambientes, cobertos.length, ...andares.flatMap(a => [a.celulas, a.formas])]; if (de.length === this.feito.length && de.every((v, i) => v === this.feito[i])) return; this.feito = de; const m = mascaraDe(p, andares, cobertos), t = new THREE.DataTexture(m.d, m.W, m.H); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.uOnde.value?.dispose(); this.uOnde.value = t; this.uOndeArea.value.set(m.x * Q, m.y * Q, m.w * Q, m.h * Q); }
   /** `chao` já está com a malha e a posição certas. */
   por(p: Projeto, chao: THREE.Mesh, base: THREE.MeshLambertMaterial | null, chave: string, andares: Andar[], escuro: boolean, noite = false, cobertos = andares) {
     const e = p.efeitos, n = e?.nevoa ?? 0, c = e?.chuva ?? 0, g = temGrama(p) && base ? e?.grama ?? 0 : 0; this.grupo.clear(); this.uChuva.value = c; if (!n && !g && !c) return;
-    const de = [p.caminhos, p.ambientes, cobertos.length, ...andares.flatMap(a => [a.celulas, a.formas])]; if (de.length !== this.feito.length || de.some((v, i) => v !== this.feito[i])) { this.feito = de; const m = mascaraDe(p, andares, cobertos), t = new THREE.DataTexture(m.d, m.W, m.H); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.uOnde.value?.dispose(); this.uOnde.value = t; this.uOndeArea.value.set(m.x * Q, m.y * Q, m.w * Q, m.h * Q); }
+    this.mapear(p, andares, cobertos);
     const poe = (l: THREE.Mesh[], alt: number) => l.forEach((m, i) => { m.geometry = chao.geometry; m.rotation.copy(chao.rotation); m.position.y = alt * (i + 1) / l.length; this.grupo.add(m); });
     if (c) {
       const m = this.poca ??= new THREE.Mesh(chao.geometry, this.molhado()); m.renderOrder = -850; m.name = "chão molhado"; (m.material as THREE.MeshLambertMaterial).color.setScalar(escuro ? .54 : 1); poe([m], .014);
@@ -66,7 +69,7 @@ void main() { vec2 g = gota.xz * uCaixa.x; g += uCaixa.x * floor((uCentro.xz - g
 void main() {`).replace("#include <color_fragment>", `vec4 ml = longe(); float mp = max(length(dFdx(vLuzP.xz)), length(dFdy(vLuzP.xz))), rio = 1. - smoothstep(0., .03, ml.a), plano = smoothstep(.975, .995, normalize(vLuzN).y), mf = onda(vLuzP.xz / 1.7 + 70.) * .66 + onda(vLuzP.xz / .7 + 11.) * .28 + onda(vLuzP.xz / .25) * .06, corte = .84 - uQuanto * .20;
         float poca = smoothstep(corte, corte + .07, mf) * plano * (1. - rio), beira = smoothstep(corte - .10, corte + .02, mf) * plano * (1. - rio) - poca, ag = max(poca, rio * .8), an = (anel(vLuzP.xz / .42, mp / .42) + anel(vLuzP.xz / .57 + 7.3, mp / .57)) * ag * (1. - smoothstep(.03, .09, mp));
         vec3 ceu = mix(vec3(.03, .042, .052), vec3(.10, .13, .155), smoothstep(.35, .8, onda(vLuzP.xz / vec2(2.9, 1.1) + 40.))); diffuseColor.rgb *= mix(vec3(.02, .022, .026), ceu, poca) + an * .2; diffuseColor.a = clamp(max(mix(.18 + uQuanto * .22 + beira * .22, .66, poca) * (1. - rio * .7), an * .6), 0., 1.);`); };
-    m.customProgramCacheKey = () => "molhado"; return m;
+    m.customProgramCacheKey = () => "molhado"; return comTempo(m, "agua");
   }
   /** A luz do dia, do luar e das tochas pinta a névoa. */
   private bruma(t: number) {
@@ -74,7 +77,7 @@ void main() {`).replace("#include <color_fragment>", `vec4 ml = longe(); float m
       s.fragmentShader = s.fragmentShader.replace("uniform sampler2D uLuz;", SOLTA + "uniform sampler2D uLuz;").replace("void main() {", DECLARA + "void main() {").replace("#include <color_fragment>", `vec2 np = vLuzP.xz + vec2(uCamada * 1.7, uCamada * -1.1); np += 2.2 * vec2(onda(np / 5.), onda(np / 5. + 31.));
         float nf = onda(np / 7.) * .5 + onda(np / 3.1 + 9.) * .3 + onda(np / 1.3 + 23.) * .2, nd = smoothstep(.06, .42, longe().r), na = clamp(uQuanto * 1.15 + (nf - .5) * 1.5 * (1.1 - uQuanto * .6), 0., .97) * nd * (1. - uCamada * .35);
         diffuseColor.a = 1. - pow(1. - na, ${(1.6 / NEVOA).toFixed(4)}); diffuseColor.rgb *= mix(.82, 1.05, uCamada);`); };
-    m.customProgramCacheKey = () => "bruma"; return m;
+    m.customProgramCacheKey = () => "bruma"; return comTempo(m, "agua");
   }
   /** Cada camada recorta as folhas um pouco mais finas que a de baixo. */
   private folhas(base: THREE.MeshLambertMaterial, t: number) {

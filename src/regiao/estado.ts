@@ -1,6 +1,7 @@
 /** Estado do editor de regiões. O terreno fica fora do React: é grande e muda a cada quadro do pincel. */
 import { create } from "zustand";
 import type { Cores } from "../cores";
+import type { Vida } from "../vida";
 import { baixar, guardarItem, lerItem } from "../correio";
 import { exemplo } from "./exemplo";
 import type { Motor } from "./motor";
@@ -10,13 +11,13 @@ export type Ferramenta = "selecionar" | "regua" | "apagar" | "pincel" | "linha" 
 export type Selecao = { tipo: "marco" | "linha"; id: string } | null;
 interface Passo { r?: [Regiao, Regiao]; t?: { area: Area; antes: Copia; depois: Copia }; lado?: [number, number] }
 interface Estado {
-  r: Regiao; f: Ferramenta; op: Operacao; pincel: { raio: number; altura: number; forca: number }; linha: TipoLinha; marco: TipoMarco; sel: Selecao; traco: Ponto[]; planta: boolean; rumo: number; antes: Passo[]; depois: Passo[]; pendente: boolean; aviso: string; carregando: string; marca: { tag: string; t: number };
+  r: Regiao; f: Ferramenta; op: Operacao; pincel: { raio: number; altura: number; forca: number }; linha: TipoLinha; marco: TipoMarco; sel: Selecao; traco: Ponto[]; planta: boolean; rumo: number; /** vida do mapa se mexendo */ andando: boolean; antes: Passo[]; depois: Passo[]; pendente: boolean; aviso: string; carregando: string; marca: { tag: string; t: number };
   por: (s: Partial<Omit<Estado, "por">>) => void; mudar: (f: (r: Regiao) => Regiao, tag?: string) => void; pintou: (area: Area, antes: Copia) => void; desfazer: () => void; refazer: () => void; abrir: (r: Regiao, c: Copia, pendente?: boolean) => void;
 }
 export const terreno = new Terreno(60); export const vista: { motor: Motor | null } = { motor: null }; const LIMITE = 80;
 const aplicar = (p: Passo, i: 0 | 1) => { if (p.lado) terreno.lado = p.lado[i]; if (p.t) terreno.repor(p.t.area, i ? p.t.depois : p.t.antes); };
 export const usar = create<Estado>((set, get) => ({
-  r: novaRegiao(), f: "selecionar", op: "montanhas", pincel: { raio: 5, altura: 2600, forca: .7 }, linha: "rio", marco: "cidade", sel: null, traco: [], planta: false, rumo: 0, antes: [], depois: [], pendente: false, aviso: "", carregando: "Carregando o mapa…", marca: { tag: "", t: 0 },
+  r: novaRegiao(), f: "selecionar", op: "montanhas", pincel: { raio: 5, altura: 2600, forca: .7 }, linha: "rio", marco: "cidade", sel: null, traco: [], planta: false, rumo: 0, andando: !matchMedia("(prefers-reduced-motion: reduce)").matches, antes: [], depois: [], pendente: false, aviso: "", carregando: "Carregando o mapa…", marca: { tag: "", t: 0 },
   por: s => set(s),
   mudar: (f, tag = "") => { const s = get(), r = f(s.r), agora = Date.now(); if (r === s.r) return; const u = s.antes[s.antes.length - 1], junta = tag && tag === s.marca.tag && agora - s.marca.t < 1200 && u?.r && !u.t; set({ r, antes: junta ? [...s.antes.slice(0, -1), { r: [u.r![0], r] }] : [...s.antes, { r: [s.r, r] as [Regiao, Regiao] }].slice(-LIMITE), depois: [], marca: { tag, t: agora }, pendente: true }); },
   pintou: (area, antes) => set(s => ({ antes: [...s.antes, { t: { area, antes: terreno.recorte(area, antes), depois: terreno.recorte(area) } }].slice(-LIMITE), depois: [], marca: { tag: "", t: 0 }, pendente: true })),
@@ -27,7 +28,7 @@ export const usar = create<Estado>((set, get) => ({
 function limparSelecao() { const { sel, r } = usar.getState(); if (sel && !(sel.tipo === "marco" ? r.marcos : r.linhas).some(q => q.id === sel.id)) usar.setState({ sel: null }); }
 
 // ---- mudanças
-export const muda = { marco: (id: string, d: Partial<Marco>, tag = "") => usar.getState().mudar(r => ({ ...r, marcos: r.marcos.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), linha: (id: string, d: Partial<Linha>, tag = "") => usar.getState().mudar(r => ({ ...r, linhas: r.linhas.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), cena: (d: Partial<Regiao["cena"]>) => usar.getState().mudar(r => ({ ...r, cena: { ...r.cena, ...d } }), "cena" + Object.keys(d)[0]), cores: (cores?: Cores, junto?: string) => usar.getState().mudar(r => ({ ...r, cores }), junto) };
+export const muda = { marco: (id: string, d: Partial<Marco>, tag = "") => usar.getState().mudar(r => ({ ...r, marcos: r.marcos.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), linha: (id: string, d: Partial<Linha>, tag = "") => usar.getState().mudar(r => ({ ...r, linhas: r.linhas.map(m => m.id === id ? { ...m, ...d } : m) }), tag && tag + id), cena: (d: Partial<Regiao["cena"]>) => usar.getState().mudar(r => ({ ...r, cena: { ...r.cena, ...d } }), "cena" + Object.keys(d)[0]), cores: (cores?: Cores, junto?: string) => usar.getState().mudar(r => ({ ...r, cores }), junto), vida: (vida?: Vida, junto?: string) => usar.getState().mudar(r => ({ ...r, vida }), junto), /** no fundo do mar, já aparecem peixes */ onde: (onde: Regiao["onde"]) => usar.getState().mudar(r => r.onde === onde ? r : { ...r, onde, vida: onde === "mar" && !r.vida?.peixes ? { ...r.vida, peixes: .6 } : r.vida }), telhado: (telhado: Regiao["telhado"]) => usar.getState().mudar(r => ({ ...r, telhado })) };
 export const tirar = (s: Selecao) => { if (!s) return; usar.getState().mudar(r => s.tipo === "marco" ? { ...r, marcos: r.marcos.filter(m => m.id !== s.id) } : { ...r, linhas: r.linhas.filter(m => m.id !== s.id) }); if (usar.getState().sel?.id === s.id) usar.setState({ sel: null }); };
 export function colocar(p: Ponto) { const s = usar.getState(), m: Marco = { id: novoId(), tipo: s.marco, x: p.x, y: p.y, nome: sortearNome(s.marco, s.r.marcos.map(q => q.nome)) }; s.mudar(r => ({ ...r, marcos: [...r.marcos, m] })); s.por({ sel: { tipo: "marco", id: m.id } }); }
 export function concluirLinha() { const s = usar.getState(); if (s.f !== "linha") return; if (s.traco.length < 2) { s.por({ traco: [] }); return; } const l: Linha = { id: novoId(), tipo: s.linha, pontos: s.traco, largura: +(LARGURA[s.linha] * s.r.lado / 60).toFixed(3) }; s.mudar(r => ({ ...r, linhas: [...r.linhas, l] })); s.por({ traco: [], sel: { tipo: "linha", id: l.id } }); }
