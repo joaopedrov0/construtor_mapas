@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { emCima, sobras } from "../cruzar";
 import { noTabuleiro, type Obra, type Ponte } from "./casario";
 import type { TipoMarco } from "./modelo";
-import type { Tons } from "../tons";
+import { variada, type Tons } from "../tons";
 type Solo = (x: number, z: number) => number;
 const PEDRA = "#a8a194", CLARA = "#cfc7b6", ESCURA = "#6f6a62", CAL = "#d8ccb4", MADEIRA = "#7a5636", TELHA = "#9c4e38", ARDOSIA = "#4f5a68", LUZ = "#ffb45c", LAJE = "#b3aa9b", FUNDO = 3, DE_PEDRA = [PEDRA, CLARA, ESCURA, LAJE];
 /** Telhado curvo de quatro águas, com os cantos erguidos: `w` ao longo de x, `d` ao longo de z. */
@@ -15,7 +15,7 @@ function curvo(w: number, d: number, h: number): THREE.BufferGeometry {
 /** Telhado curvo em volta de uma torre de oito lados. */
 function saia(r0: number, r1: number, h: number): THREE.BufferGeometry { const p: number[] = [], T = [0, .3, .65, 1], v = (i: number, t: number) => { const a = i / 16 * Math.PI * 2, r = (r0 + (r1 - r0) * t) * (i % 2 ? .94 : 1); return [Math.cos(a) * r, h * (.4 * t + .6 * t * t) + (i % 2 ? 0 : h * .28 * (1 - t) ** 4), Math.sin(a) * r]; }; for (let i = 0; i < 16; i++) for (let k = 1; k < 4; k++) p.push(...v(i, T[k - 1]), ...v(i, T[k]), ...v(i + 1, T[k]), ...v(i, T[k - 1]), ...v(i + 1, T[k]), ...v(i + 1, T[k - 1])); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return g; }
 export class Peca {
-  g: THREE.BufferGeometry[] = []; constructor(public solo: Solo, private s = 7, private ori = false, private tons: Tons = {}) { if (tons.telhado) this.tons = { ...tons, telhado: "#" + new THREE.Color(tons.telhado).multiplyScalar(.72).getHexString() }; }
+  g: THREE.BufferGeometry[] = []; constructor(public solo: Solo, private s = 7, private ori = false, private tons: Tons = {}) { const k = Math.abs(s) % 997 / 997; this.tons = { ...tons, ...(tons.parede && { parede: "#" + variada(tons.parede, k, undefined, tons.varia).getHexString() }), ...(tons.telhado && { telhado: "#" + variada(tons.telhado, k, undefined, tons.varia).multiplyScalar(.72).getHexString() }) }; }
   acaso() { let t = this.s += 0x6d2b79f5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   por(g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, giro = 0, tomba = 0, luz = 0) { const s = g.index ? g.toNonIndexed() : g; s.deleteAttribute("uv"); s.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tomba, giro, 0, "YXZ")), new THREE.Vector3(1, 1, 1))); s.computeVertexNormals(); const c = new THREE.Color(cor), n = s.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); s.setAttribute("color", new THREE.BufferAttribute(a, 3)); s.setAttribute("aLuz", new THREE.BufferAttribute(new Float32Array(n).fill(!luz && DE_PEDRA.includes(cor) ? -1 : luz), 1)); this.g.push(s); }
   caixa(x: number, z: number, w: number, d: number, h: number, cor: string, giro = 0, sobe = 0, y = this.solo(x, z), luz = 0) { const f = sobe ? 0 : FUNDO; this.por(new THREE.BoxGeometry(w, h + f, d), cor, x, y + sobe + (h - f) / 2, z, giro, 0, luz); }

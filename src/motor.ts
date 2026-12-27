@@ -4,7 +4,7 @@ import { lerChave, ambienteEm, base, coberto, limites, nivelEm, peDireito, QUADR
 import { CATALOGO } from "./catalogo";
 import { montarAndar, montarObjeto, rodape, type Baldes, pega, daPonte } from "./geometria";
 import { lance } from "./escadas";
-import { acesa, barreiras, CORES_SOL, daAgua, fontes, mapaDeLuz } from "./luzes";
+import { acesa, barreiras, CORES_SOL, daAgua, fontes, mapaDeLuz, type Fonte } from "./luzes";
 import { apoio, cantos, def, ehPlanta } from "./objetos";
 import { Cenario } from "./vida";
 import { algaECoral, BORDA, Lugar } from "./onde";
@@ -18,7 +18,7 @@ import { Acabamento, baseGrama, Mantos, temAcabamento, temGrama } from "./efeito
 import { ehPonte, montarPonte } from "./pontes";
 import { parte } from "./casas";
 import { alturaRelevo, areaRelevo, campo, casaPerto, obras, ocupado, vincular, malhaRelevo, type Campo, type Relevo } from "./relevo";
-import { comLuz, comRocha, comSolta, comTinta, curvas, ESCALA, luz, material, MAX_LUZ, comBrilho, folhagem, nevada, tempo } from "./texturas";
+import { comLuz, comNevoa, comRocha, comSolta, comTinta, curvas, ESCALA, luz, material, MAX_LUZ, comBrilho, folhagem, nevada, tempo } from "./texturas";
 
 export interface Vista { inclinada: boolean; isolar: boolean; andar: number; /** prédio inteiro sem telhado e sem as paredes da frente */ interior?: boolean; /** metros entre os andares, na vista de interior */ afasta?: number; /** último andar mostrado nela */ ate?: number; /** contorno das escadas através dos pisos */ escadas?: boolean }
 const junta = (a: Ret | null, b: Ret | null): Ret | null => { if (!a || !b) return a ?? b; const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
@@ -53,7 +53,7 @@ export class Palco {
 
 /** Uma vista da cena, com câmera própria, desenhada na área de `tela`. */
 export class Motor {
-  r: THREE.WebGLRenderer; /** precisa redesenhar */ sujo = true; private sombraVelha = true; cena = new THREE.Scene(); cam = new THREE.OrthographicCamera(); conteudo = new THREE.Group(); previa = new THREE.Group(); grade = new THREE.Group(); mantos = new Mantos(); vida: Cenario; lugar: Lugar; private uLado = { value: 1 }; private canto = new THREE.Vector3(); private ilha = new THREE.Vector4(0, 0, 1, 0); private feitoAr: unknown[] = []; private feitoLugar: unknown[] = []; private corAr = new THREE.Color(1, 1, 1);
+  r: THREE.WebGLRenderer; /** precisa redesenhar */ sujo = true; private sombraVelha = true; cena = new THREE.Scene(); cam = new THREE.OrthographicCamera(); conteudo = new THREE.Group(); previa = new THREE.Group(); grade = new THREE.Group(); /** o que a mesa põe em cima do mapa: fichas e marcas */ extra = new THREE.Group(); /** névoa da mesa, em metros */ nevoa: { mapa: THREE.Texture; area: [number, number, number, number]; claro: [number, number] } | null = null; mantos = new Mantos(); vida: Cenario; lugar: Lugar; private uLado = { value: 1 }; private canto = new THREE.Vector3(); private ilha = new THREE.Vector4(0, 0, 1, 0); private feitoAr: unknown[] = []; private feitoLugar: unknown[] = []; private corAr = new THREE.Color(1, 1, 1);
   sol = new THREE.DirectionalLight(0xfff1dc, 2.3); ceu = new THREE.HemisphereLight(0xf2f6ff, 0xb8ab98, 1.75); chao: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   alvo = new THREE.Vector3(6, 0, 5); zoom = 24; /** giro, igual em todas as vistas; em 0, a planta tem o norte para cima */ giro = 0; inc = INCLINACAO; p!: Projeto; v: Vista = { inclinada: false, isolar: true, andar: 0 }; quadrante = ""; private sem = new Set<string>(); tempoMontagem = 0;
   private invisivel = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); private sombraPe = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
@@ -66,7 +66,7 @@ export class Motor {
   private fazLuz(ls: { an: Andar; y: number }[], sem?: Set<string>) {
     const abertos = new Set(this.p.ambientes.filter(a => a.aberto).map(a => a.id)), so = this.umAndar, pe = (an: Andar) => an === this.p.andares[0] ? .1 : -.01; // abaixo do piso de um andar de cima já é o teto do outro
     // no relevo, cada casa tem o seu mapa, na altura dela
-    const agua = daAgua(this.p), molha = (an: Andar, so: Andar | undefined, casa: number) => an === this.p.andares[0] && (!so || casa < 0) ? agua : [];
+    const agua = daAgua(this.p), molha = (an: Andar, so: Andar | undefined, casa: number) => { const r = an === this.p.andares[0] && (!so || casa < 0) ? agua : [], o = so && obras(an), t = this.tochas.filter(t => t.andar === an.id && (!o || (ocupado(o, t.x, t.y) ? casaPerto(o, t.x, t.y) : -1) === casa)); return t.length ? [...r, ...t] : r; };
     const pedidos = ls.flatMap(({ an, y }): { an: Andar; so?: Andar; casa: number; de: number; ate: number; piso?: number }[] => { const o = obras(an); if (!o) return [{ an, casa: 0, de: y - pe(an), ate: y + an.altura + .02 }]; return [...o.casas.keys(), -1].map(n => { const k = parte(an, n, o), s = y + (o.casas[n]?.y ?? 0); return { an, so: k, casa: n, piso: s, de: s - (an.relevo ? n < 0 ? 50 : 2.3 : pe(an)), ate: s + an.altura + (an.relevo && (so || n < 0) ? 50 : .02) }; }).filter(q => q.so.objetos.some(k => def(k)?.luz) || q.so.escadas.length + q.so.formas.length > 0 || limites([q.so]) || molha(an, q.so, q.casa).length); }).sort((a, b) => a.casa - b.casa || b.de - a.de); // na divisa entre dois andares vale o de cima, dono do piso
     const ms = pedidos.slice(0, MAX_LUZ).map(({ an, so, casa, de, ate, piso: s = 0 }) => {
       const l = limites([so ?? an]) ?? { x: (fontes(so ?? an)[0] ?? agua[0])?.x ?? 0, y: (fontes(so ?? an)[0] ?? agua[0])?.y ?? 0, w: 1, h: 1 }, luzAgua = molha(an, so, casa), fs = [...fontes(so ?? an, sem), ...luzAgua]; let x0 = l.x - 1, y0 = l.y - 1, x1 = l.x + l.w + 1, y1 = l.y + l.h + 1; for (const f of fs) { x0 = Math.min(x0, f.x - f.alcance); y0 = Math.min(y0, f.y - f.alcance); x1 = Math.max(x1, f.x + f.alcance); y1 = Math.max(y1, f.y + f.alcance); }
@@ -83,9 +83,12 @@ export class Motor {
       this.luzes.push([[area.x * Q, area.y * Q, W * Q, area.h * Q], [de / th, hs[i] / th, casa], [y0, ate, some]]); de += hs[i]; });
     this.r.autoClear = auto; this.r.setRenderTarget(null); this.r.setClearColor(cor, al);
   }
+  private tochas: (Fonte & { andar: string })[] = []; private refazLuz: (() => void) | null = null;
+  /** Luzes que não são do mapa: as que as fichas da mesa carregam. Refaz só a luz, sem montar a cena. */
+  acender(l: (Fonte & { andar: string })[]) { if (!l.length && !this.tochas.length) return; this.tochas = l; this.refazLuz?.(); this.desenhar(); }
   private luzes: [[number, number, number, number], [number, number, number], [number, number, number]][] = [];
   /** Deixa a luz e as sombras desta vista valendo para o próximo desenho: os materiais são os mesmos em todas. */
-  private assume() { this.luzes.forEach(([a, b, c], i) => { luz.uLuzArea.value[i].set(...a); luz.uLuzParte.value[i].set(...b); luz.uLuzFaixa.value[i].set(...c); }); luz.uLuz.value = this.alvoLuz.textures[0]; luz.uLuzLado.value = this.alvoLuz.textures[1]; luz.uLuzN.value = this.luzes.length; luz.uTempo.value = this.palco.relogio.value; luz.uIlhaC.value.copy(this.ilha); const u = this.vida.u; tempo.uIlhaT.value = this.palco.borda; tempo.uNuv.value = u.uNuv.value; tempo.uNuvA.value = u.uNuvA.value; tempo.uNuvS.value.copy(u.uNuvS.value); tempo.uNuvS.value.x += this.canto.x; tempo.uNuvS.value.y += this.canto.z; tempo.uNeva.value = u.uNeva.value; this.r.shadowMap.needsUpdate = this.sombraVelha; this.sombraVelha = false; }
+  private assume() { const nv = this.nevoa; luz.uNevoa.value = nv?.mapa ?? null; luz.uNevoaArea.value.set(...(nv?.area ?? [0, 0, 0, 0] as const)); if (nv) luz.uNevoaClaro.value.set(...nv.claro); this.luzes.forEach(([a, b, c], i) => { luz.uLuzArea.value[i].set(...a); luz.uLuzParte.value[i].set(...b); luz.uLuzFaixa.value[i].set(...c); }); luz.uLuz.value = this.alvoLuz.textures[0]; luz.uLuzLado.value = this.alvoLuz.textures[1]; luz.uLuzN.value = this.luzes.length; luz.uTempo.value = this.palco.relogio.value; luz.uIlhaC.value.copy(this.ilha); const u = this.vida.u; tempo.uIlhaT.value = this.palco.borda; tempo.uNuv.value = u.uNuv.value; tempo.uNuvA.value = u.uNuvA.value; tempo.uNuvS.value.copy(u.uNuvS.value); tempo.uNuvS.value.x += this.canto.x; tempo.uNuvS.value.y += this.canto.z; tempo.uNeva.value = u.uNeva.value; this.r.shadowMap.needsUpdate = this.sombraVelha; this.sombraVelha = false; }
   /** Sombra de contato dos objetos, com a silhueta real de cada um. Móveis usam uma folga maior, para a sombra aparecer sobre tapetes; nos pequenos ela é rente, para não cobrir pratos e papéis. */
   private sombrasObjetos(an: Andar, y: number) {
     const P: number[] = [], U: number[] = [], I: number[] = []; for (const o of an.objetos) { const d = def(o); if (!d || d.semSombra || this.sem.has(o.id)) continue; const m = mascara(o.tipo), h = this.apoio(an, o), sobe = !!an.relevo && d.grupo !== "pequeno" && ambienteEm(an, o.x, o.y) === undefined && pontoNaPonte(this.p.caminhos, an, o.x, o.y) === undefined, k = TIPOS.indexOf(o.tipo), cx = k % COL, cy = Math.floor(k / COL), a = o.giro * Math.PI / 180, c = Math.cos(a) * o.escala, s = Math.sin(a) * o.escala, b = P.length / 3, e = .5 / LADO;
@@ -95,7 +98,7 @@ export class Motor {
   constructor(public tela: HTMLElement, private palco: Palco) {
     this.r = palco.r; palco.motores.push(this); this.vida = new Cenario(palco.relogio); this.lugar = new Lugar({ ...this.vida.u, uLado: this.uLado });
     const T = 600; this.chao = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>(this.plano = new THREE.PlaneGeometry(T, T), comLuz(new THREE.MeshLambertMaterial())); this.chao.rotation.x = -Math.PI / 2; this.chao.receiveShadow = true; const uv = this.chao.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * T / ESCALA, uv.getY(i) * T / ESCALA);
-    this.sol.castShadow = true; this.sol.shadow.mapSize.set(4096, 4096); this.sol.shadow.bias = -.0006; this.sol.shadow.normalBias = .04; this.cena.add(this.sol, this.sol.target, this.ceu, this.chao, this.mantos.grupo, this.vida.grupo, this.lugar.grupo, this.conteudo, this.grade, this.previa); this.previa.renderOrder = 10;
+    this.sol.castShadow = true; this.sol.shadow.mapSize.set(4096, 4096); this.sol.shadow.bias = -.0006; this.sol.shadow.normalBias = .04; this.cena.add(this.sol, this.sol.target, this.ceu, this.chao, this.mantos.grupo, this.vida.grupo, this.lugar.grupo, this.conteudo, this.grade, this.extra, this.previa); this.previa.renderOrder = 10;
   }
   descartar() { this.palco.motores = this.palco.motores.filter(m => m !== this); this.limpar(this.conteudo); this.limpar(this.previa); this.limpar(this.grade); this.alvoLuz.dispose(); this.mantos.descartar(); this.vida.montar(undefined, { lado: 1, em: () => 0, agua: () => false, mata: () => 0 }); this.lugar.montar(undefined, 1, () => 0); this.sombraObj.map?.dispose(); this.plano.dispose(); this.sol.dispose(); if (luz.uLuz.value === this.alvoLuz.textures[0]) { luz.uLuz.value = luz.uLuzLado.value = null; luz.uLuzN.value = 0; } }
   private limpar(g: THREE.Group) { for (const o of [...g.children]) { g.remove(o); if (!o.userData.fica) (o as THREE.Mesh).geometry?.dispose(); (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).dispose(); } }
@@ -193,7 +196,7 @@ export class Motor {
       // o que faz sombra no terreno é o prédio de verdade, inteiro, mesmo o que não aparece
       const ate = sombraOcultos ? total : v.andar + 1; projeta(ate);
     }
-    this.riscando = null; this.soUm = v.isolar; this.corta = v.isolar || !!v.interior; this.visiveis = v.isolar ? v.andar + 1 : v.interior ? (v.ate ?? total) + 1 : total; this.caminhos(v.isolar && v.andar > 0); this.terreno(v.isolar && v.andar > 0); this.ambientar(v.isolar && v.andar > 0); this.iluminar(); this.fazLuz(v.isolar ? [{ an: p.andares[v.andar], y: base(p, v.andar) }] : p.andares.slice(0, v.interior ? (v.ate ?? total) + 1 : total).map((an, i) => ({ an, y: base(p, i) + (v.interior ? i * (v.afasta ?? 0) : 0) })), sem); this.sombraVelha = true; this.tempoMontagem = performance.now() - t0;
+    this.riscando = null; this.soUm = v.isolar; this.corta = v.isolar || !!v.interior; this.visiveis = v.isolar ? v.andar + 1 : v.interior ? (v.ate ?? total) + 1 : total; this.caminhos(v.isolar && v.andar > 0); this.terreno(v.isolar && v.andar > 0); this.ambientar(v.isolar && v.andar > 0); this.iluminar(); this.refazLuz = () => this.fazLuz(v.isolar ? [{ an: p.andares[v.andar], y: base(p, v.andar) }] : p.andares.slice(0, v.interior ? (v.ate ?? total) + 1 : total).map((an, i) => ({ an, y: base(p, i) + (v.interior ? i * (v.afasta ?? 0) : 0) })), sem); this.refazLuz(); this.sombraVelha = true; this.tempoMontagem = performance.now() - t0;
   }
   // ---- ar livre: vida, clima e onde o mapa fica
   get vivo() { return this.vida.vivo || this.lugar.vivo; }
@@ -266,6 +269,8 @@ export class Motor {
   }
 
   // ---- câmera
+  /** Atualiza a câmera sem esperar o próximo desenho. */
+  posicionarJa() { this.posicionar(); }
   private posicionar() {
     const w = this.tela.clientWidth || 1, h = this.tela.clientHeight || 1, a = w / h, z = this.zoom / 2, t = this.v.inclinada ? this.inc : 0, az = this.az, y = this.v.isolar ? base(this.p, this.v.andar) : 0; this.alvo.y = y;
     const c = this.cam; c.left = -z * a; c.right = z * a; c.top = z; c.bottom = -z; c.near = .1; c.far = 1200; c.position.set(this.alvo.x + 500 * Math.sin(t) * Math.sin(az), y + 500 * Math.cos(t), this.alvo.z + 500 * Math.sin(t) * Math.cos(az)); c.up.set(-Math.sin(az), 0, -Math.cos(az)); c.lookAt(this.alvo); c.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -277,7 +282,7 @@ export class Motor {
     if (this.lado() !== this.quadrante) { this.quadrante = this.lado(); this.montar(this.v, true); } this.posicionar(); this.fazGrade(); this.mantos.chover(this.alvo, this.zoom * Math.max(b.width / b.height, 1 / Math.cos(this.v.inclinada ? this.inc : 0)) * 1.15, this.topo, [b.width, b.height], 1, !this.v.inclinada, this.corta); this.mantos.uGrade.value = +(this.v.isolar && !this.v.andar && this.zoom <= 130); const r = [b.left - c.left, c.bottom - b.bottom, b.width, b.height] as const;
     this.r.setViewport(...r); this.r.setScissor(...r); this.r.setScissorTest(true); this.olhar(this.alvo, this.zoom, b.width, b.height); this.assume(); const e = this.p.efeitos; if (!temAcabamento(e)) this.r.render(this.cena, this.cam);
     else { // as marcas das ferramentas ficam por cima do filtro, com as cores delas
-      const pr = this.r.getPixelRatio(), [x, y, w, h] = r.map(q => Math.round(q * pr)), resto = [this.chao, this.conteudo, this.mantos.grupo, this.vida.grupo, this.lugar.grupo, this.grade], fundo = this.cena.background; this.previa.visible = false; this.r.render(this.cena, this.cam); this.previa.visible = true; this.palco.acabamento.aplicar(this.r, e!, x, y, w, h, [0, 0], [w, h], pr);
+      const pr = this.r.getPixelRatio(), [x, y, w, h] = r.map(q => Math.round(q * pr)), resto = [this.chao, this.conteudo, this.mantos.grupo, this.vida.grupo, this.lugar.grupo, this.grade, this.extra], fundo = this.cena.background; this.previa.visible = false; this.r.render(this.cena, this.cam); this.previa.visible = true; this.palco.acabamento.aplicar(this.r, e!, x, y, w, h, [0, 0], [w, h], pr);
       if (this.previa.children.length) { this.r.autoClear = false; for (const o of resto) o.visible = false; this.cena.background = null; this.r.render(this.cena, this.cam); this.cena.background = fundo; for (const o of resto) o.visible = true; this.r.autoClear = true; }
     } this.r.setScissorTest(false);
   }
@@ -327,7 +332,7 @@ export class Motor {
     else for (let i = -n; i <= n; i++) { P.push((cx + i) * Q, y, (cz - n) * Q, (cx + i) * Q, y, (cz + n) * Q, (cx - n) * Q, y, (cz + i) * Q, (cx + n) * Q, y, (cz + i) * Q); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); this.grade.add(new THREE.LineSegments(g, this.matGrade));
   }
-  private feitaEm: unknown = null; private feita = ""; private feitaCom: Campo | null = null; private matGrade = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2 });
+  private feitaEm: unknown = null; private feita = ""; private feitaCom: Campo | null = null; private matGrade = comNevoa(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .2 }));
 
   // ---- prévia das ferramentas
   private cores = { bom: new THREE.MeshBasicMaterial({ color: 0xffc247, transparent: true, opacity: .45, depthTest: false }), mau: new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: .45, depthTest: false }) };
