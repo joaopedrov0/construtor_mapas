@@ -6,7 +6,7 @@ import { gerar, type Receita } from "./gerador";
 import { CORES, MAX_PAISES, nomePais, novoId, novoMundo, sortearNome, TEXTO, validar, type Linha, type Marco, type Mundo, type Pais, type TipoLinha, type TipoMarco } from "./modelo";
 import type { Motor } from "./motor";
 import { guardar as guardarTerreno } from "../regiao/terreno";
-import { recortar, TAMANHO } from "./recorte";
+import { recortar, pedaco } from "./recorte";
 import { guardar, ler, Papel, TUDO, type Area, type Copia, type Guardado, type Operacao } from "./papel";
 export type Ferramenta = "selecionar" | "regua" | "apagar" | "pincel" | "balde" | "linha" | "marco" | "cena" | "grade" | "exportar";
 export type Selecao = { tipo: "marco" | "linha"; id: string } | null;
@@ -40,7 +40,7 @@ export function sortear(r: Receita) { const g = gerar(r); usar.getState().abrir(
 export function vazio() { usar.getState().abrir(novoMundo(), new Papel().copia()); }
 
 /** Gera a região do pedaço em volta de um lugar e a guarda nele. */
-export async function criarRegiao(id: string) { const s = usar.getState(), q = s.r.marcos.find(k => k.id === id)!; s.por({ aviso: "Criando a região…" }); await new Promise(ok => setTimeout(ok, 60)); try { const { r, t } = recortar(usar.getState().r, papel, q, q.lado ?? TAMANHO, q.nome || "Região sem nome", l => vista.motor!.caminho(l)), dados = JSON.stringify({ ...r, terreno: await guardarTerreno(t.copia()) }); muda.marco(id, { mapa: { nome: r.nome, dados }, lado: q.lado ?? TAMANHO }); s.por({ aviso: "" }); } catch (e) { s.por({ aviso: (e as Error).message }); } }
+export async function criarRegiao(id: string) { const s = usar.getState(), q = s.r.marcos.find(k => k.id === id)!; s.por({ aviso: "Criando a região…" }); await new Promise(ok => setTimeout(ok, 60)); try { const { r, t } = recortar(usar.getState().r, papel, q, q.lado ?? pedaco(s.r), q.nome || "Região sem nome", l => vista.motor!.caminho(l)), dados = JSON.stringify({ ...r, terreno: await guardarTerreno(t.copia()) }); muda.marco(id, { mapa: { nome: r.nome, dados }, lado: q.lado ?? pedaco(s.r) }); s.por({ aviso: "" }); } catch (e) { s.por({ aviso: (e as Error).message }); } }
 
 const limpo = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") || "mundo";
 export const nomeArquivo = () => limpo(usar.getState().r.nome);

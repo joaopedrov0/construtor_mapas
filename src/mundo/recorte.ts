@@ -4,7 +4,9 @@ import { doMundo } from "../cores";
 import { cristas, fbm, N, Terreno } from "../regiao/terreno";
 import { ALTU, LARG, type Mundo, type Marco as DoMundo } from "./modelo";
 import { distancias2, H, W, type Papel } from "./papel";
-export const TAMANHOS = [60, 120, 300, 600], TAMANHO = 300;
+export const TAMANHOS = [60, 120, 300, 600, 1250];
+/** O pedaço que combina com a largura do mundo: perto de um dezesseis avos dela. */
+export const pedaco = (m: Pick<Mundo, "km">) => TAMANHOS.reduce((a, b) => Math.abs(Math.log(b * 16 / m.km)) < Math.abs(Math.log(a * 16 / m.km)) ? b : a);
 const lim = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), passo = (a: number, b: number, v: number) => { v = lim((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mistura = (a: number, b: number, t: number) => a + (b - a) * t;
 const VIRA: Partial<Record<DoMundo["tipo"], TipoMarco>> = { capital: "capital", cidade: "cidade", vila: "vila", porto: "porto", fortaleza: "castelo", ruina: "ruina", maravilha: "templo", nome: "area", mar: "area" };
 /** O quadrado recortado, em unidades do papel: não passa da beira do mundo. */

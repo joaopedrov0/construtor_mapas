@@ -7,7 +7,7 @@ import { comprimento } from "../regiao/modelo";
 import { guardar as guardarTerreno, type Copia as Relevo } from "../regiao/terreno";
 import { ENFEITE, LARG, nomePais, sortearNome, TEXTO, viagem, type Estilo, type Linha, type Marco, type Mundo, type TipoLinha, type TipoMarco } from "./modelo";
 import { diametro } from "./globo";
-import { TAMANHO, TAMANHOS } from "./recorte";
+import { pedaco, TAMANHOS } from "./recorte";
 import { abrirArquivo, BASE, concluirLinha, criarRegiao, muda, nomeArquivo, nomearPais, novoPais, salvar, sortear, tirar, tirarPais, usar, vazio, vista, type Ferramenta } from "./estado";
 import type { Operacao } from "./papel";
 import { Tela } from "./Tela";
@@ -26,7 +26,7 @@ function MapaDoLugar({ m }: { m: Marco }) {
   const doEditor = async () => { try { const v = await lerItem<{ r: object; c: Relevo }>("aberta"); if (!v) { s.por({ aviso: "Não há região aberta no outro editor deste navegador." }); return; } por(JSON.stringify({ ...v.r, terreno: await guardarTerreno(v.c) })); } catch (e) { s.por({ aviso: (e as Error).message }); } };
   const abrir = async () => { const w = window.open("about:blank", "_blank"); try { await guardarItem("envio-regiao", { nome: m.mapa!.nome, dados: m.mapa!.dados } satisfies Envio); if (w) w.location.href = new URL("./regiao.html?trazer", location.href).href; else s.por({ aviso: "O navegador bloqueou a nova aba." }); } catch (e) { w?.close(); s.por({ aviso: (e as Error).message }); } };
   return <section><h2>Mapa regional</h2>{m.mapa ? <><p className="nota">{m.mapa.nome}</p><div className="linha"><button className="forte" onClick={abrir}>Abrir região</button><button onClick={() => muda.marco(m.id, { mapa: undefined })}>Desligar</button></div></> : <p className="nota">Crie o mapa regional do quadrado amarelo, já com a costa, as serras e os lugares daqui. Ou ligue um que você já tem.</p>}
-    <label className="campo"><span>Pedaço</span><select aria-label="Tamanho do pedaço" value={m.lado ?? TAMANHO} onChange={e => muda.marco(m.id, { lado: +e.target.value })}>{TAMANHOS.map(v => <option key={v} value={v}>{v} × {v} km</option>)}</select></label><div className="linha">{m.mapa ? <button title="Troca a região guardada por uma nova, feita do mapa. Ctrl+Z volta atrás." onClick={() => criarRegiao(m.id)}>Refazer do mundo</button> : <button className="forte" onClick={() => criarRegiao(m.id)}>Criar região daqui</button>}</div>
+    <label className="campo"><span>Pedaço</span><select aria-label="Tamanho do pedaço" value={m.lado ?? pedaco(s.r)} onChange={e => muda.marco(m.id, { lado: +e.target.value })}>{TAMANHOS.map(v => <option key={v} value={v}>{v} × {v} km</option>)}</select></label><div className="linha">{m.mapa ? <button title="Troca a região guardada por uma nova, feita do mapa. Ctrl+Z volta atrás." onClick={() => criarRegiao(m.id)}>Refazer do mundo</button> : <button className="forte" onClick={() => criarRegiao(m.id)}>Criar região daqui</button>}</div>
     <div className="linha"><button onClick={() => arq.current?.click()}>{m.mapa ? "Trocar arquivo" : "Escolher arquivo"}</button><button title="Usa a região que está aberta agora no outro editor" onClick={doEditor}>{m.mapa ? "Atualizar do editor" : "Usar a do editor"}</button></div><input ref={arq} type="file" accept=".json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) por(await f.text()); }} /></section>;
 }
 function DoMarco({ m }: { m: Marco }) {

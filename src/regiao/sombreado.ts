@@ -21,7 +21,7 @@ vec3 marcas(vec3 c, vec2 p){
   if(uGrade.x > .5){ float d; vec2 q = p/uGrade.y;
     if(uGrade.x < 1.5){ vec2 s = vec2(1., 1.7320508), a = mod(q, s)-s*.5, b = mod(q-s*.5, s)-s*.5, g = abs(dot(a,a) < dot(b,b) ? a : b); d = .5-max(g.x, dot(g, vec2(.5, .8660254))); }
     else { vec2 g = abs(fract(q)-.5); d = .5-max(g.x, g.y); }
-    d *= uGrade.y; c = mix(c, c*.25, (1.-smoothstep(px*.55, px*1.5, d))*.62); }
+    d *= uGrade.y; float gr = clamp(uGrade.y/px/120., 1., 2.4); c = mix(c, c*.25, (1.-smoothstep(px*.55*gr, px*1.5*gr, d))*.62); }
   if(uPincel.w > 0.){ float d = abs(length(p-uPincel.xy)-uPincel.z); c = mix(c, vec3(1.), (1.-smoothstep(px, px*2.2, d))*.9); }
   return c; }
 `;

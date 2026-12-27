@@ -15,7 +15,7 @@ export interface Cena { /** de onde vem o sol, em graus a partir do norte */ azi
 export interface Regiao { tipo: "regiao"; versao: 1; nome: string; /** lado do mapa, em km */ lado: number; linhas: Linha[]; marcos: Marco[]; grade: { tipo: TipoGrade; km: number }; cena: Cena; /** km por dia de viagem */ kmDia: number; cores?: Cores; vida?: Vida; onde?: Onde; telhado?: "oriental"; tons?: Tons; /** árvores das florestas; vazio mistura as duas */ arvores?: Arvores }
 export type Arvores = "copa" | "pinheiro";
 
-export const LADOS: [number, string][] = [[30, "Pequena"], [60, "Média"], [120, "Grande"]];
+export const LADOS: [number, string][] = [[30, "Pequena"], [60, "Média"], [120, "Grande"], [300, "País"], [1250, "Continente"]];
 export const CENA: Cena = { azimute: 315, elevacao: 38, neve: 2400, exagero: 1.6, filtro: "" };
 export const novoId = () => Math.random().toString(36).slice(2, 9);
 export const novaRegiao = (lado = 60): Regiao => ({ tipo: "regiao", versao: 1, nome: "Região sem nome", lado, linhas: [], marcos: [], grade: { tipo: "hex", km: lado <= 30 ? 2.5 : lado >= 500 ? 50 : lado >= 250 ? 25 : lado >= 120 ? 10 : 5 }, cena: { ...CENA }, kmDia: 30 });
