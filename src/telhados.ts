@@ -12,7 +12,7 @@ const GROSSO = .12, PAREDE = .15;
 const PE = .42, curva = (u: number) => PE * u + (1 - PE) * u * u;
 const orienta = (c: Cobertura) => c.forma === "oriental";
 export const beiralPadrao = (c: Cobertura) => orienta(c) ? .75 : BEIRAL;
-export const coberturaDe = (p: Projeto, amb?: string): Cobertura => p.ambientes.find(a => a.id === amb)?.cobertura ?? p.cobertura ?? { forma: "reto" };
+export const coberturaDe = (p: Projeto, amb?: string): Cobertura => p.ambientes.find(a => a.id === amb)?.cobertura ?? (p.ambientes.find(a => a.id === amb)?.caverna ? { forma: "reto" as const } : p.cobertura) ?? { forma: "reto" };
 /** O beiral desce junto com a água: o limite evita que ele tape portas e janelas. */
 export const beiralMax = (c: Cobertura) => Math.floor(Math.min(1.5, 1.25 / (tangente(c) * (orienta(c) ? PE : 1)) - PAREDE) * 20) / 20;
 const beiralDe = (c: Cobertura) => PAREDE + Math.max(.05, Math.min(beiralMax(c), c.beiral ?? beiralPadrao(c)));

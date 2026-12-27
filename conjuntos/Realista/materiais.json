@@ -19,7 +19,7 @@
   {"id": "reboco", "nome": "Reboco", "usos": ["parede"], "papel": "reboco", "tamanho": 3},
   {"id": "reboco_gasto", "nome": "Reboco gasto", "usos": ["parede"], "tamanho": 2},
   {"id": "grama", "nome": "Grama", "usos": ["terreno"], "papel": "grama", "tamanho": 4},
-  {"id": "rocha", "nome": "Rocha", "usos": ["terreno"], "tamanho": 3},
+  {"id": "rocha", "nome": "Rocha", "usos": ["terreno", "parede"], "tamanho": 3},
   {"id": "folhas", "nome": "Chão de floresta", "usos": ["terreno"], "tamanho": 2.14},
   {"id": "neve", "nome": "Neve", "usos": ["terreno"], "papel": "neve", "tamanho": 2},
   {"id": "areia", "nome": "Areia", "usos": ["terreno"], "papel": "areia", "tamanho": 1.5},

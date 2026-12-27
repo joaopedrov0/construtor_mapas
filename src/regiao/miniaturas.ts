@@ -2,11 +2,14 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { TipoMarco } from "./modelo";
+import { variada, type Tons } from "../tons";
 type Chao = (x: number, z: number) => number;
 const PEDRA = "#a39c8f", ESCURA = "#6f6a62", CAL = "#d8ccb4", MADEIRA = "#7a5636", TELHA = ["#a4523a", "#8f4632", "#b0623f", "#7d4a3a"], ARDOSIA = "#4f5a68", JADE = ["#3f5a5c", "#4a5560", "#6a4038", "#42504a"], FUNDO = .35;
 
 class Obra {
-  g: THREE.BufferGeometry[] = []; constructor(public chao: Chao, private semente: number, /** telhados curvos, de cantos erguidos */ readonly ori = false) {}
+  g: THREE.BufferGeometry[] = []; constructor(public chao: Chao, private semente: number, /** telhados curvos, de cantos erguidos */ readonly ori = false, private tons: Tons = {}) {}
+  /** Paredes e telhas na cor escolhida, com um pouco de diferença de uma casa para a outra. */
+  private tom(k: keyof Tons, cor: string, x: number, z: number) { const c = this.tons[k]; return c ? "#" + variada(c, Math.abs(Math.sin(x * 91.7 + z * 47.3) * 437.5) % 1).getHexString() : cor; }
   acaso() { let t = this.semente += 0x6d2b79f5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   entre(a: number, b: number) { return a + (b - a) * this.acaso(); }
   por(g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, giro = 0, tomba = 0) { const s = g.index ? g.toNonIndexed() : g; s.deleteAttribute("uv"); s.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tomba, giro, 0, "YXZ")), new THREE.Vector3(1, 1, 1))); s.computeVertexNormals(); const c = new THREE.Color(cor), n = s.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); s.setAttribute("color", new THREE.BufferAttribute(a, 3)); this.g.push(s); }
@@ -23,10 +26,10 @@ class Obra {
   /** Chapéu de torre em dois andares, como um pagode. */
   pagode(x: number, z: number, r: number, cor: string, y: number) { for (const [s, sobe, a] of [[1.55, -.35, 1], [1.15, .75, 1.7]]) { const g = new THREE.LatheGeometry([[0, a], [.16, a * .62], [.45, a * .26], [s, 0], [s * 1.02, .1]].map(q => new THREE.Vector2(q[0] * r, q[1] * r)).reverse(), 8); this.por(g, cor, x, y + sobe * r, z, Math.PI / 8); } this.por(new THREE.CylinderGeometry(r * .5, r * .55, r * .7, 8), CAL, x, y + r * .6, z); }
   casa(x: number, z: number, w: number, d: number, h: number, giro: number, parede = CAL, telha = (this.ori ? JADE : TELHA)[Math.floor(this.acaso() * TELHA.length)]) {
-    const y = this.chao(x, z); this.caixa(x, z, w, d, h, parede, giro, 0, y); if (this.ori) { this.curvo(x, y + h, z, w, d, h * .95, telha, giro); return; } const a = w / 2 * 1.16, b = d / 2 * 1.14, t = h * .85, v = (p: number[][]) => p.flat(), g = new THREE.BufferGeometry();
+    parede = this.tom("parede", parede, x, z); telha = this.tom("telhado", telha, x, z); const y = this.chao(x, z); this.caixa(x, z, w, d, h, parede, giro, 0, y); if (this.ori) { this.curvo(x, y + h, z, w, d, h * .95, telha, giro); return; } const a = w / 2 * 1.16, b = d / 2 * 1.14, t = h * .85, v = (p: number[][]) => p.flat(), g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(v([[-a, 0, b], [a, 0, b], [a, t, 0], [-a, 0, b], [a, t, 0], [-a, t, 0], [a, 0, -b], [-a, 0, -b], [-a, t, 0], [a, 0, -b], [-a, t, 0], [a, t, 0], [a, 0, b], [a, 0, -b], [a, t, 0], [-a, 0, -b], [-a, 0, b], [-a, t, 0]]), 3)); this.por(g, telha, x, y + h, z, giro);
   }
-  torre(x: number, z: number, r: number, h: number, telha?: string, cor = PEDRA) { const y = this.chao(x, z); this.tubo(x, z, r, h, cor, r * .92, 0, y); this.tubo(x, z, r * 1.18, r * .5, cor, r * 1.18, h, y); if (telha) { if (this.ori) this.pagode(x, z, r * 1.15, telha, y + h + r * .5); else this.cone(x, z, r * 1.3, r * 2.4, telha, h + r * .5, y); } }
+  torre(x: number, z: number, r: number, h: number, telha?: string, cor = PEDRA) { if (telha) telha = this.tom("telhado", telha, x, z); const y = this.chao(x, z); this.tubo(x, z, r, h, cor, r * .92, 0, y); this.tubo(x, z, r * 1.18, r * .5, cor, r * 1.18, h, y); if (telha) { if (this.ori) this.pagode(x, z, r * 1.15, telha, y + h + r * .5); else this.cone(x, z, r * 1.3, r * 2.4, telha, h + r * .5, y); } }
   muro(a: [number, number], b: [number, number], h: number, e = .06, cor = PEDRA) { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .2)), giro = -Math.atan2(b[1] - a[1], b[0] - a[0]); for (let i = 0; i < n; i++) { const t = (i + .5) / n, l = Math.hypot(b[0] - a[0], b[1] - a[1]) / n; this.caixa(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, l * 1.04, e, h, cor, giro); } }
   muralha(r: number, n: number, h: number) { const q = Array.from({ length: n }, (_, i): [number, number] => { const a = i / n * Math.PI * 2 + .3, k = r * (i % 2 ? 1.05 : .97); return [Math.cos(a) * k, Math.sin(a) * k]; }); q.forEach((p, i) => { if (i) this.muro(p, q[(i + 1) % n], h); this.torre(p[0], p[1], .085, h * 1.55); }); }
   bairro(n: number, r0: number, r1: number, s = 1) { const l: [number, number][] = []; for (let k = 0; k < n * 14 && l.length < n; k++) { const a = this.acaso() * Math.PI * 2, r = r0 + (r1 - r0) * Math.sqrt(this.acaso()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (l.some(q => Math.hypot(q[0] - x, q[1] - z) < .2 * s)) continue; l.push([x, z]); this.casa(x, z, this.entre(.17, .25) * s, this.entre(.11, .15) * s, this.entre(.09, .15) * s, -a + Math.PI / 2 + this.entre(-.25, .25), this.acaso() < .75 ? CAL : "#b9a588"); } }
@@ -56,4 +59,4 @@ const OBRAS: Record<Exclude<TipoMarco, "area" | "vortice">, (o: Obra, agua: numb
 export const RAIO: Record<TipoMarco, number> = { capital: 2.5, cidade: 1.8, vila: 1.1, porto: 1.1, acampamento: .8, castelo: 1.05, torre: .5, templo: .8, farol: .55, mina: .85, ruina: .95, caverna: .85, covil: .85, pedras: .8, vortice: 4.6, area: 0 };
 /** Quanto as miniaturas são maiores do que suas medidas. */
 export const MINI = 1.35;
-export function miniatura(tipo: TipoMarco, id: string, chao: Chao, agua = 0, oriental = false): THREE.BufferGeometry | null { if (tipo === "area" || tipo === "vortice") return null; const o = new Obra(chao, [...id].reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0) | 0, 7), oriental); OBRAS[tipo](o, agua); const g = mergeGeometries(o.g); o.g.forEach(q => q.dispose()); return g; }
+export function miniatura(tipo: TipoMarco, id: string, chao: Chao, agua = 0, oriental = false, tons?: Tons): THREE.BufferGeometry | null { if (tipo === "area" || tipo === "vortice") return null; const o = new Obra(chao, [...id].reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0) | 0, 7), oriental, tons); OBRAS[tipo](o, agua); const g = mergeGeometries(o.g); o.g.forEach(q => q.dispose()); return g; }

@@ -35,7 +35,7 @@ const MARCAS = /* glsl */`
   if(uPincel.w > 0.){ float d = abs(length(p-uPincel.xy)-uPincel.z); cor = mix(cor, vec3(1.), (1.-smoothstep(px, px*2.2, d))*.9); } }`;
 export const COR_CHAO = /* glsl */`
 naIlha(vP); vec2 p = vP; vec4 dd = texture2D(uDados, p/uLado*(512./513.)+.5/513.), tr = texture2D(uRuas, vec2(p.x, uLado-p.y)/uLado); float g1 = fb(p*.012), g2 = fb(p*.06+9.), g3 = fb(p*.4+3.), iny = 1.-vNm.y;
-float dg = dot(texture2D(uGrama, p/9.).rgb, vec3(.333))/.075, dt = dot(texture2D(uTerra, p/6.).rgb, vec3(.333))/.14, dr = dot(texture2D(uRocha, p/14.).rgb, vec3(.333))/.19; vec3 pedra = texture2D(uCalca, p/5.).rgb;
+float dg = dot(mix(texture2D(uGrama, p/9.).rgb, texture2D(uGrama, mat2(.8,.6,-.6,.8)*p/14.3+.37).rgb, smoothstep(.3,.7,fb(p*.09+21.))), vec3(.333))/.075, dt = dot(texture2D(uTerra, p/6.).rgb, vec3(.333))/.14, dr = dot(texture2D(uRocha, p/14.).rgb, vec3(.333))/.19; vec3 pedra = texture2D(uCalca, p/5.).rgb;
 vec3 cor = mix(C(92.,106.,60.), C(122.,122.,74.), smoothstep(.2,.8,g1)); cor = mix(cor, C(74.,92.,50.), smoothstep(.35,.9,g2)*.55); cor *= .6+.4*min(dg, 2.); if(uOnde > 1.5) cor = mix(C(176.,164.,128.), C(58.,92.,70.), smoothstep(.35,.75,g1*.5+g2*.5))*(.7+.35*g3); cor = tom(cor, uTom[0], .115);
 vec2 lote = p*.016+vec2(fb(p*.008), fb(p*.008+4.))*.7, li = floor(lote), lf = fract(lote); float lh = h21(li), rl = lh > .5 ? lf.x : lf.y; vec3 campo = lh < .3 ? C(186.,164.,98.) : lh < .55 ? C(116.,132.,66.) : lh < .8 ? C(138.,112.,78.) : C(96.,118.,60.); campo *= .86+.2*sin(rl*190.); campo = tom(campo, uTom[5], .24); campo = mix(uTom[5].a > .5 ? uTom[5].rgb*.45 : C(82.,96.,48.), campo, smoothstep(.0,.05,min(min(lf.x,1.-lf.x),min(lf.y,1.-lf.y)))); cor = mix(cor, campo, smoothstep(.35,.6,dd.g+(g3-.5)*.15));
 cor = mix(cor, (uTom[0].a > .5 ? uTom[0].rgb*.6 : C(62.,74.,38.))*(.7+.5*g3), smoothstep(.3,.7,dd.r)*.7);
@@ -74,8 +74,8 @@ if(oit) cor = vPar*(.8+.2*vn(vec2(a, desce)*2.)); cor = mix(cor, cor*.6, step(.9
 
 // ---- gente
 export const GENTE_V = { cabeca: SOVERT + `uniform highp sampler2D uPonte; attribute vec4 iAnda; attribute vec2 iQuem; attribute float aLuz; varying float vLuz, vY; varying vec2 vQ;\n`, corpo: /* glsl */`
-float va = length(iAnda.zw), fase = uTempo*(.9+iQuem.y*.5)/max(va, 1.)+iQuem.y*7., tri = abs(fract(fase*.5)*2.-1.)*2.-1., sent = fract(fase*.5) < .5 ? -1. : 1.; vec2 lugar = iAnda.xy+iAnda.zw*tri*.5, dir = iAnda.zw/max(va, .01)*sent; float chao = alturaEm(lugar); float pnt = texture2D(uPonte, lugar/uLado).r; chao = pnt > -50. ? max(chao, pnt) : chao < 1.1 ? 1.75 : chao;
-float some = step(iQuem.x, movimento(iAnda.xy)*1.04), leva = step(iQuem.y, .3)*step(.3, uNoite), tam = uPessoa*(.9+.2*fract(iQuem.y*17.))*some; if(aLuz > .5) tam *= leva; vec3 v = position*tam; float pula = abs(sin(uTempo*7.+iQuem.y*40.))*.035*tam;
+float va = length(iAnda.zw), fase = uTempo*(.9+iQuem.y*.5)/max(va, 1.)+iQuem.y*7., tri = abs(fract(fase*.5)*2.-1.)*2.-1., sent = fract(fase*.5) < .5 ? -1. : 1.; vec2 lugar = iAnda.xy+iAnda.zw*tri*.5, dir = iAnda.zw/max(va, .01)*sent; float chao = alturaEm(lugar); vec2 pts = texture2D(uPonte, lugar/uLado).rg; bool alto = iQuem.x > 5.; float ordem = iQuem.x-(alto ? 10. : 0.), pnt = pts.r; if(alto) chao = pts.g; else chao = pnt > -50. ? max(chao, pnt) : chao < 1.1 ? 1.75 : chao;
+float some = alto && pts.g < -50. ? 0. : step(ordem, movimento(iAnda.xy)*1.04), leva = step(iQuem.y, .3)*step(.3, uNoite), tam = uPessoa*(.9+.2*fract(iQuem.y*17.))*some; if(aLuz > .5) tam *= leva; vec3 v = position*tam; float pula = abs(sin(uTempo*7.+iQuem.y*40.))*.035*tam;
 vec3 transformed = vec3(lugar.x+dir.y*v.x+dir.x*v.z, chao+v.y+pula, lugar.y-dir.x*v.x+dir.y*v.z); vLuz = aLuz; vY = position.y; vQ = lugar;` };
 export const COR_GENTE = /* glsl */`
 naIlha(vQ); vec3 cor = vY > .8 ? C(198.,150.,118.) : vColor.rgb*(.75+.3*vY); vec3 brilho = vLuz > .5 ? vec3(1.6,.9,.35) : lampiao(vQ)*cor*2.;`;

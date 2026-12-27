@@ -1,4 +1,5 @@
 /** Mapa de uma cidade. Tudo em metros; o chão, os bairros e a mata ficam em `Chao`. As casas não são guardadas: `casario.ts` as ergue a partir do traçado. */
+import { tonsDe, type Tons } from "../tons";
 import { suave, type Ponto } from "../regiao/modelo";
 import { coresDe, type Cores } from "../cores";
 import { danosDe, type Dano } from "./danos";
@@ -8,23 +9,25 @@ export type { Ponto };
 import type { Onde } from "../ilha";
 export type Telhas = "comum" | "oriental";
 export { foraDaIlha, raioIlha, type Onde } from "../ilha";
-export type TipoVia = "avenida" | "rua" | "viela" | "estrada" | "rio" | "muralha";
-export interface Via { id: string; tipo: TipoVia; pontos: Ponto[]; /** m */ largura: number; nome?: string }
+export type TipoVia = "avenida" | "rua" | "viela" | "estrada" | "ponte" | "rio" | "muralha";
+export interface Via { id: string; tipo: TipoVia; pontos: Ponto[]; /** m */ largura: number; nome?: string; /** só nas pontes: metros das pontas até o chão */ alta?: number; /** a última ponta, se tiver outra altura */ altaFim?: number }
 export type TipoBairro = "comum" | "comercial" | "nobre" | "pobre" | "porto" | "militar" | "sagrado" | "praca" | "jardim";
 /** Movimento de 0 a 1 na madrugada, manhã, tarde e noite. */
 export type Ritmo = [number, number, number, number];
-export interface Bairro { n: number; nome: string; tipo: TipoBairro; telhado?: Telhas; ritmo?: Ritmo; notas?: string; /** uma anotação por período */ avisos?: string[] }
+export interface Bairro { n: number; nome: string; tipo: TipoBairro; telhado?: Telhas; /** cores próprias das casas */ tons?: Tons; ritmo?: Ritmo; notas?: string; /** uma anotação por período */ avisos?: string[] }
 export type TipoMarco = "castelo" | "palacio" | "templo" | "mercado" | "taverna" | "guilda" | "quartel" | "torre" | "biblioteca" | "arena" | "ferreiro" | "moinho" | "fonte" | "cemiterio" | "doca" | "casa" | "area";
-export interface Marco { id: string; tipo: TipoMarco; x: number; y: number; nome: string; tamanho?: number; giro?: number; /** vazio segue a cidade */ telhado?: Telhas; ritmo?: Ritmo; notas?: string; avisos?: string[]; /** construção feita no outro editor */ mapa?: { nome: string; dados: string } }
+export interface Marco { id: string; tipo: TipoMarco; x: number; y: number; nome: string; tamanho?: number; giro?: number; /** vazio segue a cidade */ telhado?: Telhas; tons?: Tons; ritmo?: Ritmo; notas?: string; avisos?: string[]; /** construção feita no outro editor */ mapa?: { nome: string; dados: string } }
 export type Filtro = "" | "pergaminho" | "pb";
 export { COR_NATURAL, TINTAS, type Cores, type Tinta } from "../cores";
-export interface Cidade { tipo: "cidade"; versao: 1; nome: string; /** lado do mapa, em metros */ lado: number; vias: Via[]; bairros: Bairro[]; marcos: Marco[]; /** casas apagadas à mão */ vazios: { x: number; y: number; r: number }[]; /** 0 a 24 */ hora: number; filtro: Filtro; cores?: Cores; vida?: Vida; onde?: Onde; telhado?: "oriental"; danos?: Dano[]; grade: { tipo: "hex" | "quadrado" | "nenhuma"; m: number }; /** metros por minuto, a pé */ passo: number }
+export interface Cidade { tipo: "cidade"; versao: 1; nome: string; /** lado do mapa, em metros */ lado: number; vias: Via[]; bairros: Bairro[]; marcos: Marco[]; /** casas apagadas à mão */ vazios: { x: number; y: number; r: number }[]; /** 0 a 24 */ hora: number; filtro: Filtro; cores?: Cores; vida?: Vida; onde?: Onde; telhado?: "oriental"; tons?: Tons; danos?: Dano[]; grade: { tipo: "hex" | "quadrado" | "nenhuma"; m: number }; /** metros por minuto, a pé */ passo: number }
 
 export const LADOS: [number, string][] = [[600, "Vila"], [1200, "Cidade"], [2400, "Capital"], [3000, "Reino"]], MAX_BAIRROS = 40;
 export const novoId = () => Math.random().toString(36).slice(2, 9);
 export const novaCidade = (lado = 1200): Cidade => ({ tipo: "cidade", versao: 1, nome: "Cidade sem nome", lado, vias: [], bairros: [], marcos: [], vazios: [], hora: 10, filtro: "", grade: { tipo: "nenhuma", m: 50 }, passo: 75 });
-export const LARGURA: Record<TipoVia, number> = { avenida: 9, rua: 5.5, viela: 3, estrada: 6, rio: 22, muralha: 3.4 };
-export const anda = (t: TipoVia) => t !== "rio" && t !== "muralha";
+export const LARGURA: Record<TipoVia, number> = { avenida: 9, rua: 5.5, viela: 3, estrada: 6, ponte: 6, rio: 22, muralha: 3.4 };
+/** Vias no chão, com calçamento e casas dos lados. */
+export const anda = (t: TipoVia) => t !== "rio" && t !== "muralha" && t !== "ponte";
+export const ALTA_MAX = 40;
 export const NOME_BAIRRO: Record<TipoBairro, string> = { comum: "Moradias", comercial: "Comércio", nobre: "Nobre", pobre: "Pobre", porto: "Porto", militar: "Militar", sagrado: "Sagrado", praca: "Praça", jardim: "Jardim" };
 export const COR_BAIRRO: Record<TipoBairro, string> = { comum: "#c9a56b", comercial: "#d9793f", nobre: "#8d6bc4", pobre: "#8a7a68", porto: "#3f8fae", militar: "#b34a45", sagrado: "#e2d28a", praca: "#cfcabc", jardim: "#6fa552" };
 
@@ -50,7 +53,7 @@ export const traco = (v: Pick<Via, "pontos">): Ponto[] => suave(v.pontos);
 export function validar(d: unknown): Cidade {
   const r = d as Cidade & { andares?: unknown }; if (r?.andares) throw new Error("Este arquivo é de uma construção. Abra no editor de construções, ou coloque em um lugar da cidade."); const outro = (r as { tipo?: string })?.tipo; if (outro === "regiao" || outro === "mundo") throw new Error(`Este arquivo é de ${outro === "mundo" ? "um mundo" : "uma região"}, não de uma cidade.`);
   if (r?.tipo !== "cidade" || r.versao !== 1 || !(r.lado > 0) || ![r.vias, r.marcos, r.bairros].every(Array.isArray)) throw new Error("Este arquivo não é uma cidade do Construtor.");
-  const b = novaCidade(r.lado), cores = coresDe(r.cores), vida = vidaDe(r.vida), danos = danosDe(r.danos); return { ...(cores && { cores }), ...(vida && { vida }), ...(danos && { danos }), ...(r.onde === "ceu" || r.onde === "mar" ? { onde: r.onde } : {}), ...(r.telhado === "oriental" ? { telhado: "oriental" as const } : {}), tipo: "cidade", versao: 1, nome: r.nome || b.nome, lado: r.lado, vias: r.vias, bairros: r.bairros.filter(q => q.n > 0 && q.n <= MAX_BAIRROS), marcos: r.marcos, vazios: Array.isArray(r.vazios) ? r.vazios : [], hora: r.hora >= 0 && r.hora <= 24 ? r.hora : b.hora, filtro: ["", "pergaminho", "pb"].includes(r.filtro) ? r.filtro : "", grade: { ...b.grade, ...r.grade }, passo: r.passo > 0 ? r.passo : b.passo };
+  const b = novaCidade(r.lado), cores = coresDe(r.cores), vida = vidaDe(r.vida), danos = danosDe(r.danos), tons = tonsDe(r.tons); return { ...(tons && { tons }), ...(cores && { cores }), ...(vida && { vida }), ...(danos && { danos }), ...(r.onde === "ceu" || r.onde === "mar" ? { onde: r.onde } : {}), ...(r.telhado === "oriental" ? { telhado: "oriental" as const } : {}), tipo: "cidade", versao: 1, nome: r.nome || b.nome, lado: r.lado, vias: r.vias, bairros: r.bairros.filter(q => q.n > 0 && q.n <= MAX_BAIRROS), marcos: r.marcos, vazios: Array.isArray(r.vazios) ? r.vazios : [], hora: r.hora >= 0 && r.hora <= 24 ? r.hora : b.hora, filtro: ["", "pergaminho", "pb"].includes(r.filtro) ? r.filtro : "", grade: { ...b.grade, ...r.grade }, passo: r.passo > 0 ? r.passo : b.passo };
 }
 
 const NB: Record<TipoBairro, string[]> = { comum: ["Vila dos Oleiros", "Bairro Velho", "Ladeira Alta", "Vila do Poço", "Bairro das Cerejeiras", "Rua Comprida", "Vila Nova", "Baixada"], comercial: ["Bairro dos Mercadores", "Rua do Ouro", "Bazar Velho", "Alfaiates", "Rua das Especiarias"], nobre: ["Colina dos Nobres", "Alto do Falcão", "Jardins Reais", "Monte Claro"], pobre: ["Lamaçal", "Becos Tortos", "Fora dos Muros", "Vila das Cinzas", "Buraco"], porto: ["Cais Velho", "Bairro dos Marinheiros", "Armazéns", "Ribeira"], militar: ["Bairro da Guarda", "Campo de Armas"], sagrado: ["Bairro dos Sinos", "Claustro", "Terra Santa"], praca: ["Praça do Mercado", "Praça da Coroa", "Largo do Leão", "Praça Velha"], jardim: ["Jardim das Rosas", "Bosque da Rainha", "Horto"] };

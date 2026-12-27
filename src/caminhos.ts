@@ -1,5 +1,6 @@
 /** Caminhos e rios desenhados no terreno: uma linha suave com largura e beirada que se desfaz no chão. */
 import { ambienteEm, nivelEm, QUADRADO as Q, type Andar, type Caminho, type Ponto } from "./modelo";
+import { emCima, encontros, nivelar, perto, type Pista } from "./cruzar";
 import { irmaos, nivelDaCasa, obras, ocupado } from "./relevo";
 
 /** Passa pelos pontos com curvas suaves. Medidas em quadrados. */
@@ -43,24 +44,52 @@ function secoes(c: Caminho, passo: number): { s: Secao[]; L: number } {
 }
 /** Medidas da ponte, em metros acima do térreo: seções, comprimento, meia largura, subida do arco, altura do tabuleiro `y` e linha entre as pontas `B`. Uma ponta que chega a uma casa fica no piso do andar dela; as outras, no terreno.
  *  `de` e `ate` são os números dos andares; `solta` diz se a ponta de um andar de cima não encosta em piso nenhum. */
-export interface Perfil { s: Secao[]; L: number; w: number; H: number; y: (t: number) => number; B: (t: number) => number; de: number; ate: number; solta: [boolean, boolean]; /** metros que sobe para cada metro andado */ rampa: number }
+export interface Perfil { s: Secao[]; L: number; w: number; H: number; y: (t: number) => number; B: (t: number) => number; de: number; ate: number; solta: [boolean, boolean]; /** a ponta encosta no meio de outra ponte */ pousa: [boolean, boolean]; /** metros que sobe para cada metro andado */ rampa: number }
 /** Acima disso, a ponte fica difícil de subir a pé. */
 export const RAMPA_MAX = .7;
 /** Números dos andares que a ponte liga. */
 export const andaresDaPonte = (c: Pick<Caminho, "de" | "ate">, ans: { id: string }[]): [number, number] => { const n = (id?: string) => id === undefined ? 0 : Math.max(0, ans.findIndex(a => a.id === id)); return [n(c.de), n(c.ate)]; };
+/** Pontes do mesmo projeto: uma precisa saber das outras para se encontrarem na mesma altura. */
+const vizinhas = new WeakMap<Caminho, Caminho[]>();
+export const ligarPontes = (cs?: Caminho[]) => { const l = (cs ?? []).filter(ehPonte); for (const c of l) vizinhas.set(c, l); };
+/** Mostra as pontes do projeto a uma que ainda está sendo traçada, sem mexer nas outras. */
+export const apresentar = (c: Caminho, cs?: Caminho[]) => { if (ehPonte(c)) vizinhas.set(c, [...(cs ?? []).filter(ehPonte), c]); return c; };
+/** Quantas pontes foram traçadas antes desta. */
+export const ordemDaPonte = (c: Caminho) => Math.max(0, vizinhas.get(c)?.indexOf(c) ?? 0);
+export const outrasPontes = (c: Caminho) => (vizinhas.get(c) ?? []).filter(o => o !== c);
+/** O tabuleiro como pista, em metros. `sobe` é o afastamento dos andares na vista aberta. */
+export const pistaDe = (f: Perfil, sobe: (t: number) => number = () => 0): Pista => ({ p: f.s.map(q => ({ x: q.x, y: q.z })), z: f.s.map(q => f.y(q.t) + sobe(q.t)), w: f.w });
+/** Até que diferença de altura duas pontes se juntam; acima disso, uma passa por cima da outra. */
+export const JUNTA = 2;
+const fazendo = new Set<Caminho>(); let cortou = false;
 const perfis = new WeakMap<Caminho, { k: unknown[]; p: Perfil }>();
 /** `an` pode ser qualquer andar do projeto. */
 export function perfil(c: Caminho, an?: Andar): Perfil {
-  const ans = an ? irmaos(an) : [], t0 = ans[0], [de, ate] = andaresDaPonte(c, ans), o = t0 ? obras(t0) : null, baseDe = (i: number) => ans.slice(0, i).reduce((s, a) => s + a.altura, 0), k = [o, t0?.relevo, ...[de, ate].flatMap(i => [i, baseDe(i), ans[i]?.celulas, ans[i]?.formas, ans[i]?.niveis])], ja = perfis.get(c); if (ja && ja.k.every((v, i) => v === k[i])) return ja.p;
-  const pedra = c.mat === "ponte_pedra", { s, L } = secoes(c, pedra ? .3 : .25), pe = (q: Secao | undefined, d: number, i: number): [number, boolean] => {
+  const ans = an ? irmaos(an) : [], t0 = ans[0], [de, ate] = andaresDaPonte(c, ans), o = t0 ? obras(t0) : null, baseDe = (i: number) => ans.slice(0, i).reduce((s, a) => s + a.altura, 0), k = [o, t0?.relevo, de, ate, ...ans.flatMap(a => [a.altura, a.celulas, a.formas, a.niveis]), vizinhas.get(c)], ja = perfis.get(c); if (ja && ja.k.every((v, i) => v === k[i])) return ja.p;
+  // as outras pontes que já têm altura: quem veio antes manda, e quem encosta a ponta se ajeita a quem passa
+  const fora = !fazendo.size; if (fora) cortou = false; fazendo.add(c); const todas = vizinhas.get(c) ?? [], meu = todas.indexOf(c), pedra = c.mat === "ponte_pedra", { s, L } = secoes(c, pedra ? .3 : .25), sai = pedra ? .06 : .12, perfilDe = (o: Caminho) => { if (!fazendo.has(o)) return perfil(o, an); cortou = true; return null; }, linha = (o: Caminho) => suave(o.pontos, o.reto).map(p => ({ x: p.x * Q, y: p.y * Q }));
+  const pousar = (q: Secao | undefined, z: number): number | undefined => { let r: number | undefined; if (q) for (const o of todas) { if (o === c) continue; const v = linha(o), l = v.length > 1 && perto({ p: v, z: v.map(() => 0), w: 0 }, q.x, q.z); /* no meio da outra, e não ponta com ponta */ if (!l || l.d > o.largura * Q / 2 + .3 || Math.min(Math.hypot(q.x - v[0].x, q.z - v[0].y), Math.hypot(q.x - v.at(-1)!.x, q.z - v.at(-1)!.y)) < o.largura * Q / 2) continue; const f = perfilDe(o), h = f && emCima(pistaDe(f), q.x, q.z, .3); if (h !== undefined && h !== null && Math.abs(h - z) < Math.max(JUNTA + .5, (t0?.altura ?? 3) / 2 + 1.2)) r = h - sai; } return r; };
+  const pe = (q: Secao | undefined, d: number, i: number): [number, boolean] => {
     if (!q || !t0) return [0, false]; const a = ans[i], em = (k: number): [number, number] => [q.x / Q + q.dx * d * k, q.z / Q + q.dz * d * k]; for (const k of [.1, .5, .9]) if (ambienteEm(a, ...em(k)) !== undefined || (!i && o && ocupado(o, ...em(k)))) return [baseDe(i) + nivelEm(a, ...em(k)), false];
     return i ? [baseDe(i) + nivelDaCasa(a, ...em(.1)), true] : [nivelEm(a, ...em(.1)), false]; };
-  const [a, sa] = pe(s[0], -1, de), [b, sb] = pe(s.at(-1), 1, ate), rampa = L ? Math.abs(b - a) / L : 0, H = (pedra ? Math.min(1.1, L * .13) : Math.min(.7, L * .09)) * Math.max(0, 1 - 2 * rampa), B = (t: number) => a + (b - a) * t, p: Perfil = { s, L, w: c.largura * Q / 2, H, B, y: t => B(t) + (pedra ? .06 : .12) + Math.sin(Math.PI * t) * H, de, ate, solta: [sa, sb], rampa }; perfis.set(c, { k, p }); return p;
+  const [a0, ar] = pe(s[0], -1, de), [b0, br] = pe(s.at(-1), 1, ate), pa = pousar(s[0], a0), pb = pousar(s.at(-1), b0), a = pa ?? a0, b = pb ?? b0, sa = ar && pa === undefined, sb = br && pb === undefined, rampa = L ? Math.abs(b - a) / L : 0, H = (pedra ? Math.min(1.1, L * .13) : Math.min(.7, L * .09)) * Math.max(0, 1 - 2 * rampa), B = (t: number) => a + (b - a) * t, p: Perfil = { s, L, w: c.largura * Q / 2, H, B, y: t => B(t) + sai + Math.sin(Math.PI * t) * H, de, ate, solta: [sa, sb], pousa: [pa !== undefined, pb !== undefined], rampa };
+  if (s.length && meu > 0) { const aqui = linha(c), antes = todas.slice(0, meu).filter(o => encontros(aqui, linha(o)).length).map(perfilDe).filter(f => f?.s.length).map(f => pistaDe(f!)), eu = pistaDe(p), z = nivelar(eu, antes, JUNTA); if (z !== eu.z) { const y0 = p.y, n = s.length - 1, dif = z.map((v, i) => v - eu.z[i]); p.y = t => { const k = Math.max(0, Math.min(1, t)) * n, i = Math.min(n - 1, Math.floor(k)); return y0(t) + dif[i] + (dif[i + 1] - dif[i]) * (k - i); }; } }
+  fazendo.delete(c); if (fora || !cortou) perfis.set(c, { k, p }); return p;
 }
 /** Altura, acima do piso de `an`, do tabuleiro da ponte que passa em um ponto (em quadrados), ou nada. Entre andares diferentes, cada um fica com o trecho mais perto dele. */
 export function pontoNaPonte(cs: Caminho[] | undefined, an: Andar, x: number, y: number): number | undefined {
   if (!cs?.some(ehPonte)) return undefined; const ans = irmaos(an), i0 = Math.max(0, ans.indexOf(an)), piso = ans.slice(0, i0).reduce((s, a) => s + a.altura, 0);
   let r: number | undefined; for (const c of cs) { if (!ehPonte(c)) continue; const p = perfil(c, an); if (i0 < Math.min(p.de, p.ate) || i0 > Math.max(p.de, p.ate)) continue; let m = Infinity, t = 0, alem = false; for (let i = 0; i < p.s.length - 1; i++) { const a = p.s[i], b = p.s[i + 1], dx = b.x - a.x, dz = b.z - a.z, u = ((x * Q - a.x) * dx + (y * Q - a.z) * dz) / (dx * dx + dz * dz || 1); const k = Math.max(0, Math.min(1, u)), d = Math.hypot(a.x + dx * k - x * Q, a.z + dz * k - y * Q); if (d < m) { m = d; t = a.t + (b.t - a.t) * k; alem = (!i && u < -.01) || (i === p.s.length - 2 && u > 1.01); } } if (m <= p.w && !alem && Math.abs(p.de + (p.ate - p.de) * t - i0) <= .5) r = Math.max(r ?? -Infinity, p.y(t) - piso); } return r;
+}
+/** Ordem de pintura dos caminhos: os iguais ficam na mesma camada, para um emendar no outro sem beirada no meio. Pedra fica por cima de terra e grama; nos outros casos vale a ordem em que foram traçados. */
+export function camadas(cs: Caminho[], jeito: (c: Caminho) => string): Caminho[][] {
+  const duro = (c: Caminho) => +/calcamento|rocha/.test(c.mat), l = cs.map(c => { const p = c.redondo ? beiras(c) : suave(c.pontos, c.reto).flatMap((a, i, v) => { const b = v[i + 1]; if (!b) return [a]; const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .4); return Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n })); }), r = c.redondo ? .3 : c.largura / 2 + .3, xs = p.map(q => q.x), ys = p.map(q => q.y); return { c, k: jeito(c), p, r, x0: Math.min(...xs) - r, x1: Math.max(...xs) + r, y0: Math.min(...ys) - r, y1: Math.max(...ys) + r, embaixo: new Set<number>() }; });
+  l.forEach((a, i) => l.forEach((b, j) => { if (j <= i || a.k === b.k || a.x0 > b.x1 || b.x0 > a.x1 || a.y0 > b.y1 || b.y0 > a.y1) return; if (!a.p.some(q => noCaminho(b.c, q, a.r)) && !b.p.some(q => noCaminho(a.c, q, b.r))) return; const agua = a.c.mat === "agua" || b.c.mat === "agua"; if (!agua && duro(a.c) > duro(b.c)) a.embaixo.add(j); else b.embaixo.add(i); }));
+  const falta = new Set(l.map((_, i) => i)), r: Caminho[][] = []; while (falta.size) {
+    // de cada jeito, tudo o que já pode ser pintado; de preferência um jeito que acabe de uma vez
+    const pode = (k: string) => { const s = new Set<number>(); for (let mais = true; mais;) { mais = false; for (const i of falta) if (l[i].k === k && !s.has(i) && [...l[i].embaixo].every(j => !falta.has(j) || s.has(j))) { s.add(i); mais = true; } } return s; }; let vai: Set<number> | null = null; for (const k of new Set([...falta].map(i => l[i].k))) { const s = pode(k); if (!s.size) continue; if ([...falta].every(i => l[i].k !== k || s.has(i))) { vai = s; break; } vai ??= s; }
+    vai ??= new Set([[...falta][0]]); r.push([...vai].sort((a, b) => a - b).map(i => l[i].c)); for (const i of vai) falta.delete(i);
+  } return r;
 }
 export function caminhoEm(cs: Caminho[] | undefined, p: Ponto): Caminho | undefined { const l = [...cs ?? []].reverse(), ponte = (c: Caminho) => c.mat.startsWith("ponte_"); return [...l.filter(ponte), ...l.filter(c => !ponte(c))].find(c => noCaminho(c, p, Math.max(0, .3 - c.largura / 2))); }
 /** Contorno para mostrar a seleção. */

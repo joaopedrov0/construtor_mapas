@@ -15,12 +15,12 @@ export type MatPiso = string; export type MatParede = string; export type MatTer
 
 /** Formato do telhado. `angulo` em graus; `cruza` vira a cumeeira para o lado curto. */
 export interface Cobertura { forma: "reto" | "duas" | "quatro" | "cone" | "oriental"; angulo?: number; cruza?: boolean; /** quanto o telhado passa da parede, em metros; vazio é BEIRAL */ beiral?: number }
-export interface Ambiente { id: string; nome: string; piso: MatPiso; parede: MatParede; /** tonalidades (#rrggbb); vazio é a original */ tomPiso?: string; tomParede?: string; /** varanda, terraço ou pátio: não tem telhado */ aberto?: boolean; /** só se for diferente do resto do prédio */ cobertura?: Cobertura; /** do piso ao teto, em metros; vazio usa a do andar */ altura?: number }
+export interface Ambiente { id: string; nome: string; piso: MatPiso; parede: MatParede; /** tonalidades (#rrggbb); vazio é a original */ tomPiso?: string; tomParede?: string; /** varanda, terraço ou pátio: não tem telhado */ aberto?: boolean; /** só se for diferente do resto do prédio */ cobertura?: Cobertura; /** do piso ao teto, em metros; vazio usa a do andar */ altura?: number; /** parte de uma muralha: id do ambiente das galerias dela (o passeio tem o mesmo) */ muralha?: string; /** paredes de rocha, com a encosta do lado de fora */ caverna?: true }
 /** `pontos`: caminho do pé ao topo, em quadrados. Com `caracol` (1 = horário, -1 = anti-horário), são o centro e o primeiro degrau.
  *  `ate`: "andar" vai ao andar de cima, um número sobe esses metros; vazio decide sozinho pelo desnível no fim do caminho. */
 export interface Escada { id: string; pontos: Ponto[]; largura: number; cantos?: "patamar" | "curva"; caracol?: 1 | -1; corrimao?: boolean; madeira?: boolean; ate?: "andar" | number; /** maciça até o chão, sem vão embaixo */ fechada?: boolean; /** tonalidade da pedra ou da madeira */ cor?: string }
 /** Abertura em uma parede livre: `s` é a distância do centro dela ao começo da linha, em quadrados. */
-export interface Abertura { s: number; tipo: "porta" | "janela" | "aberto"; modelo?: Modelo }
+export interface Abertura { s: number; tipo: "porta" | "janela" | "aberto"; modelo?: Modelo; /** aberta por um caminho que passa pela muralha */ auto?: true }
 /** Variação de porta, janela ou parede baixa; vazio é a comum (na parede baixa, a mureta). `giro` (0 a 3): bit 0 troca a dobradiça de lado, bit 1 troca o sentido em que abre. */
 export interface Modelo { tipo?: "dupla" | "grade" | "seteira" | "madeira" | "ferro" | "ameia"; aberta?: boolean; giro?: number; /** tonalidades (#rrggbb) */ madeira?: string; pedra?: string }
 /** Linha fora da malha. Fechada e com ambiente, é um cômodo de contorno livre (diagonal ou círculo); aberta, é uma divisória. */

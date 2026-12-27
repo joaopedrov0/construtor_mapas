@@ -47,6 +47,8 @@ const T = {
   pincel: "M4 20c0-4 2-5 4-5s3 2 3 3c0 2-3 3-7 2M10 14L19 4l2 2-9 10",
   apagar: "M8 20h12M5 14l9-9 6 6-8 8H9z",
   nivel: "M3 18h7v-6h11M15 9V4M12.500 6.500L15 4l2.500 2.500",
+  muralha: "M2 20V7h3v3h3V7h3v3h2V7h3v3h3V7h3v13zM10 20v-4h4v4",
+  caverna: "M2 20l3-9 4-5 5-1 5 5 3 10zM8 20c0-5 1-8 4-8s4 3 4 8",
   coluna: "M7 4h10M7 20h10M9 4v16M15 4v16",
   vao: "M4 21V4h16v17M8 21V8h8v13",
   pequeno: "M8 4h8l-1 7a3 3 0 0 1-6 0zM12 14v6M8 20h8",

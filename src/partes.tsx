@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { CONJUNTOS, COR_NATURAL, igual, limpas, so, type Conjuntos, type Cores, type Tinta } from "./cores";
 import { Icone } from "./icones";
 import type { Onde } from "./ilha";
+import { iguais, PALETAS, TONS_NATURAIS, tonsDe, type Tons } from "./tons";
 import { EFEITOS, vidaDe, type Vida } from "./vida";
 import { lerItem, tirarItem, type Envio } from "./correio";
 /** Mapa que veio de outro editor (`?trazer`), aberto só depois da confirmação. */
@@ -19,6 +20,11 @@ export function PainelCores({ c = {}, tintas, conjuntos = CONJUNTOS, natural = C
   return <><h3>Cores</h3><div className="opcoes" role="group" aria-label="Conjuntos de cores">{conjuntos.map(([n, q]) => <button key={n} aria-pressed={igual(q, c, usa)} onClick={() => por(limpas(so(q, usa)))}>{n}</button>)}</div>
     <div className="cores">{tintas.map(([t, n]) => <div key={t}><label><input type="color" aria-label={`Cor: ${n.toLowerCase()}`} value={c[t] ?? natural[t]} onChange={e => muda({ ...c, [t]: e.target.value }, t)} />{n}</label>{c[t] && <button className="ic" aria-label={`${n}: voltar à cor natural`} title="Voltar à cor natural" onClick={() => por(limpas({ ...c, [t]: undefined }))}><Icone n="desf" t={15} /></button>}</div>)}</div>
     {brilha && <div className="controles"><Barra rotulo="Brilho da água" valor={c.brilho ?? 0} min={0} max={1} passo={.05} texto={c.brilho ? `${Math.round(c.brilho * 100)}%` : "Sem"} mudar={brilho => por(limpas({ ...c, brilho }), "brilho")} /></div>}</>;
+}
+/** Cores das paredes e dos telhados. `base` é o que vale quando a peça não tem cor própria; `curto` esconde as paletas prontas. */
+export function PainelTons({ t = {}, base = {}, curto, por }: { t?: Tons; base?: Tons; curto?: boolean; por: (t?: Tons, junto?: string) => void }) {
+  return <>{curto ? <h2>Cores</h2> : <h3>Casas e telhados</h3>}{!curto && <div className="opcoes" role="group" aria-label="Paletas de casas e telhados">{PALETAS.map(([n, q]) => <button key={n} aria-pressed={iguais(q, t)} onClick={() => por(tonsDe(q))}>{n}</button>)}</div>}
+    <div className="cores">{([["parede", "Paredes"], ["telhado", "Telhados"]] as const).map(([k, n]) => <div key={k}><label><input type="color" aria-label={k === "parede" ? "Cor da parede" : "Cor do telhado"} value={t[k] ?? base[k] ?? TONS_NATURAIS[k]} onChange={e => por(tonsDe({ ...t, [k]: e.target.value }), "tom" + k)} />{n}</label>{t[k] && <button className="ic" aria-label={`${n}: voltar à cor de antes`} title={curto ? "Usar a cor do mapa" : "Voltar à cor natural"} onClick={() => por(tonsDe({ ...t, [k]: undefined }))}><Icone n="desf" t={15} /></button>}</div>)}</div></>;
 }
 /** Pássaros, nuvens, neve e o resto: cada efeito com a própria quantidade. */
 export function PainelVida({ v = {}, andando, animar, dica, por }: { v?: Vida; andando: boolean; animar: (v: boolean) => void; dica?: string; por: (v?: Vida, junto?: string) => void }) {

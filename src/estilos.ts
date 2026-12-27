@@ -13,7 +13,7 @@ const listas = import.meta.glob<Material[]>("/conjuntos/Realista/materiais.json"
 export const REAIS = new Map(Object.values(listas).flat().map(m => ["realista/" + m.id, m]));
 const DESENHADOS: Record<Uso, [string, string][]> = {
   piso: [["madeira", "Madeira"], ["pedra", "Pedra"], ["ladrilho", "Ladrilho"], ["marmore", "Mármore"], ["terra", "Terra"], ["tapete", "Tapete"]],
-  parede: [["pedra", "Pedra"], ["tijolo", "Tijolo"], ["madeira", "Madeira"], ["reboco", "Reboco"]], terreno: [["grama", "Grama"], ["terra", "Terra"], ["neve", "Neve"], ["areia", "Areia"], ["vazio", "Vazio (preto)"]], telhado: [["telhado", "Telhas"]],
+  parede: [["pedra", "Pedra"], ["tijolo", "Tijolo"], ["madeira", "Madeira"], ["reboco", "Reboco"], ["rocha", "Rocha"]], terreno: [["grama", "Grama"], ["terra", "Terra"], ["neve", "Neve"], ["areia", "Areia"], ["vazio", "Vazio (preto)"]], telhado: [["telhado", "Telhas"]],
 };
 export const estiloMat = (id: string): Estilo => id.startsWith("realista/") ? "realista" : "estilizado";
 /** Materiais de um uso no estilo pedido. O que está em uso aparece sempre. */

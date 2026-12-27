@@ -128,5 +128,8 @@
   "moedas.glb": {"nome": "Moedas", "grupo": "pequeno", "escala": 1, "papel": "moedas"},
   "orbe.glb": {"nome": "Luz mágica", "grupo": "pequeno", "escala": 1, "papel": "orbe", "pinta": "cor", "cor": "#cfe4ff", "luz": 6, "corLuz": "cor"},
   "bola_cristal.glb": {"nome": "Bola de cristal", "grupo": "pequeno", "escala": 1, "papel": "bola_cristal", "pinta": "cor", "cor": "#8fb8ee"},
-  "candelabro.glb": {"nome": "Candelabro de pé", "grupo": "movel", "escala": 1, "papel": "candelabro", "luz": 6}
+  "candelabro.glb": {"nome": "Candelabro de pé", "grupo": "movel", "escala": 1, "papel": "candelabro", "luz": 6},
+  "mesa_redonda_grande.glb": {"nome": "Mesa redonda grande", "grupo": "movel", "escala": 1, "papel": "mesa_redonda_grande", "pinta": "madeira"},
+  "estalagmites.glb": {"nome": "Rochas pontudas (estalagmites)", "grupo": "jardim", "escala": 1, "papel": "estalagmites", "varia": true},
+  "estalagmite_grande.glb": {"nome": "Rocha pontuda grande", "grupo": "jardim", "escala": 1, "papel": "estalagmite_grande", "varia": true}
 }

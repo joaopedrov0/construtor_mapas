@@ -240,6 +240,25 @@ def degraus():
     tons = [mat(foto("wood_floor_worn", 512, tuple(k * v for v in (.98, .84, .7)))) for k in (.72, .86, 1.0)]; lado_ = mat(foto("wood_floor_worn", 256, (.5, .38, .29))); escuro = mat(None, (.05, .025, .012)); r = []
     for i, (l, p) in enumerate(((2.4, 2.2), (1.95, 1.75), (1.5, 1.3))): y = .17 * i; r += bloco(-l + .03, y, -1.1, l - .03, y + .135, p - 1.13, lado_, 1.2) + bloco(-l, y + .135, -1.1, l, y + .17, p - 1.1, tons[i], 2.2) + (bloco(-l - .045, y, -1.1, l + .045, y + .002, p - 1.055, escuro, 1) if i else []) # a sombra no pé separa os degraus de quem olha de cima
     return r
+def para(cor):
+    """Leva a foto para a cor média pedida, mantendo as manchas e os veios."""
+    def f(im): a = np.asarray(im, np.float32); c = a.mean(2, keepdims=True); return Image.fromarray(np.clip(c / c.mean() * np.array(cor, np.float32), 0, 255).astype(np.uint8))
+    return f
+def mesa_redonda():
+    """Mesa para seis: tampo de tábuas, aro, coluna torneada e quatro pés."""
+    m, e = mat(foto("wood_table_001", tinta=para((118, 80, 50)))), mat(foto("dark_wood", tinta=None)); r = disco(0, 0, 1.1, .73, .78, m, 48) + disco(0, 0, 1.04, .66, .73, e, 48) + disco(0, 0, .12, .1, .66, e, 20) + disco(0, 0, .19, .5, .56, e, 20) + disco(0, 0, .2, .1, .24, e, 20)
+    for g in (45, 135, 225, 315): r += muda(bloco(.05, 0, -.06, .72, .1, .06, e, .8), giro(g))
+    return r
+def estalagmites(grande=False):
+    """Pontas de rocha de altura variada, com anéis irregulares."""
+    m = mat(foto("cliff_side", tinta=para((133, 124, 112)))); q = rng("estalag" + str(grande)); r = []
+    for x, z, b, h in ([(0, 0, .42, 2.3), (.5, .22, .24, 1.05), (-.42, .3, .2, .8), (.1, -.46, .17, .55)] if grande else [(0, 0, .26, 1.1), (.34, .14, .17, .62), (-.3, .2, .14, .45), (.05, -.32, .11, .3)]):
+        n, k = 13, 9; a = np.linspace(0, 2 * np.pi, n + 1); f = 1 + q.uniform(-.16, .16, (k, n)); f = np.concatenate([f, f[:, :1]], 1); P, U = [], []
+        for j in range(k):
+            t = j / (k - 1); raio = b * ((1 - t) ** 1.35 * .92 + .02) * (1.28 if not j else 1)
+            for i in range(n + 1): R = raio * f[j, i]; P.append([x + np.cos(a[i]) * R + .06 * b * np.sin(t * 5), h * t, z + np.sin(a[i]) * R]); U.append([i / n * max(1, round(b * 6)) * .5, -h * t / 1.5])
+        I = [t for j in range(k - 1) for i in range(n) for t in ([j*(n+1)+i, (j+1)*(n+1)+i, (j+1)*(n+1)+i+1], [j*(n+1)+i, (j+1)*(n+1)+i+1, j*(n+1)+i+1])]; r.append(folha(P, U, I, m))
+    return r
 def moldes():
     V = ("#6b2226", "#1f2c44", "#d2bf98", "#a9813f", "#2a1b1c"); A = ("#223a55", "#5a2226", "#cfc09c", "#a88a4c", "#15202f")
     return {
@@ -254,7 +273,7 @@ def moldes():
         "livro_aberto": ("Livro aberto", "pequeno", "livro_aberto", {}, livro_aberto), "pergaminho": ("Pergaminho", "pequeno", "pergaminho", {}, pergaminho), "prato_servido": ("Prato servido", "pequeno", "refeicao", {}, servido), "cesto_frutas": ("Cesto de frutas", "pequeno", "cesto", {}, frutas), "almofada": ("Almofada", "pequeno", "almofada", {}, almofada),
         **{"tapete_" + i: (n, "movel", None, {"apoio": .013, "semSombra": True}, lambda i=i, d=d: simples(2.8, 2.0, liso(2.8, 2.0, d, semente=i))) for i, n, d in (("borda", "Tapete azul liso", d_borda), ("cruzado", "Tapete azul cruzado", d_cruzado), ("losangos", "Tapete azul de losangos", d_losangos), ("ondas", "Tapete azul de ondas", d_ondas), ("arabesco", "Tapete azul arabesco", d_arabesco), ("volutas", "Tapete azul de volutas", d_volutas))},
         "tapete_roda": ("Tapete azul redondo", "movel", None, {"apoio": .013, "semSombra": True}, lambda: redondo(1.2, liso(2.4, 2.4, d_roda, True, "roda"))), "passadeira_mesa": ("Passadeira de mesa", "pequeno", None, {"semSombra": True}, lambda: simples(7.6, 1.2, liso(7.6, 1.2, d_faixas, semente="mesa"), .003)),
-        "rede": ("Rede de descanso", "movel", None, {}, rede), "degraus_madeira": ("Degraus de madeira", "movel", None, {}, degraus), "chapeu_bruxa": ("Chapéu de bruxa", "pequeno", None, {}, chapeu), "cajado": ("Cajado", "pequeno", None, {}, cajado), "alaude": ("Alaúde", "pequeno", None, {}, alaude), "vassoura": ("Vassoura", "pequeno", None, {}, vassoura), "colar": ("Colar", "pequeno", None, {}, colar),
+        "estalagmites": ("Rochas pontudas (estalagmites)", "jardim", "estalagmites", {"varia": True}, estalagmites), "estalagmite_grande": ("Rocha pontuda grande", "jardim", "estalagmite_grande", {"varia": True}, lambda: estalagmites(True)), "mesa_redonda_grande": ("Mesa redonda grande", "movel", "mesa_redonda_grande", {"pinta": "madeira"}, mesa_redonda), "rede": ("Rede de descanso", "movel", None, {}, rede), "degraus_madeira": ("Degraus de madeira", "movel", None, {}, degraus), "chapeu_bruxa": ("Chapéu de bruxa", "pequeno", None, {}, chapeu), "cajado": ("Cajado", "pequeno", None, {}, cajado), "alaude": ("Alaúde", "pequeno", None, {}, alaude), "vassoura": ("Vassoura", "pequeno", None, {}, vassoura), "colar": ("Colar", "pequeno", None, {}, colar),
     }
 def todas(so=()):
     r = []

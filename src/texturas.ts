@@ -44,6 +44,7 @@ const desenhos: Record<string, (g: C, r: R) => void> = {
   "terreno:terra": (g, r) => desenhos["piso:terra"](g, r),
   "terreno:neve": (g, r) => { g.fillStyle = "#e4eaf0"; g.fillRect(0, 0, N, N); manchas(g, r, 80, 70, .03); graos(g, r, 4000, .05); },
   "terreno:rocha": (g, r) => { g.fillStyle = "#7d766c"; g.fillRect(0, 0, N, N); manchas(g, r, 90, 60, .07); for (let i = 0; i < 90; i++) { const x = r() * N, y = r() * N; g.strokeStyle = `rgba(30,26,22,${.12 + r() * .2})`; g.lineWidth = 1 + r() * 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 90, y + 12 + r() * 40); g.lineTo(x + (r() - .5) * 120, y + 40 + r() * 70); g.stroke(); } graos(g, r, 9000, .09); },
+  "parede:rocha": (g, r) => { g.fillStyle = "#7d766c"; g.fillRect(0, 0, N, N); manchas(g, r, 90, 60, .07); for (let i = 0; i < 90; i++) { const x = r() * N, y = r() * N; g.strokeStyle = `rgba(30,26,22,${.12 + r() * .2})`; g.lineWidth = 1 + r() * 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 90, y + 12 + r() * 40); g.lineTo(x + (r() - .5) * 120, y + 40 + r() * 70); g.stroke(); } graos(g, r, 9000, .09); },
   "terreno:areia": (g, r) => { g.fillStyle = "#cdb684"; g.fillRect(0, 0, N, N); manchas(g, r, 80, 60, .04); graos(g, r, 12000, .10); },
   // objetos: texturas claras, tingidas pela cor de cada peça
   "obj:madeira": (g, r) => { tabuas(g, r, 14, [236, 232, 226]); graos(g, r, 3000, .06); },
@@ -137,15 +138,15 @@ vec4 solta(sampler2D t, vec2 uv, vec2 dx, vec2 dy, out vec3 w) { vec2 a, b, c; c
 vec4 soltaCom(sampler2D t, vec2 uv, vec3 w) { vec2 a, b, c, dx = dFdx(uv), dy = dFdy(uv); vec3 n; cantos(uv, a, b, c, n); return textureGrad(t, uv + a, dx, dy) * w.x + textureGrad(t, uv + b, dx, dy) * w.y + textureGrad(t, uv + c, dx, dy) * w.z; }
 vec3 soltaLados(sampler2D t, vec3 p, vec3 peso) { vec3 x = dFdx(p), y = dFdy(p), r = vec3(0.), w; if (peso.x > .01) r += solta(t, p.zy, x.zy, y.zy, w).rgb * peso.x; if (peso.y > .01) r += solta(t, p.xz, x.xz, y.xz, w).rgb * peso.y; if (peso.z > .01) r += solta(t, p.xy, x.xy, y.xy, w).rgb * peso.z; return r; }
 float onda(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(sorte(i).x, sorte(i + vec2(1., 0.)).x, f.x), mix(sorte(i + vec2(0., 1.)).x, sorte(i + 1.).x, f.x), f.y); }
-float nuvem(vec2 p) { return .88 + .15 * onda(p / 11.) + .09 * onda(p / 4.3 + 17.); }
+float nuvem(vec2 p) { vec2 q = mat2(.82, .57, -.57, .82) * p, t = vec2(sin(q.y * .31 + 1.7 * sin(q.x * .13)), sin(q.x * .27 + 2.1 * sin(q.y * .11))) * 2.6; return .875 + .15 * onda((p + t) / 19.) + .11 * onda((q - t) / 6.7 + 17.); }
 vec3 pesoSolo;
 `;
 /** Tira a repetição do chão e dos caminhos. Vale por último, sobre `comLuz`, `comTinta` ou `comRocha`. Pedras assentadas não se misturam, para não saírem cortadas. */
 export function comSolta(m: THREE.MeshLambertMaterial, nome: string) {
   const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(), mistura = !/calcamento/.test(nome); m.onBeforeCompile = (s, r) => { antes.call(m, s, r); let f = s.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= texture2D(map, vMapUv);");
     if (mistura) f = f.replace("texture2D(map, vMapUv)", "solta(map, vMapUv, dFdx(vMapUv), dFdy(vMapUv), pesoSolo)").replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replaceAll("texture2D( normalMap, vNormalMapUv )", "soltaCom(normalMap, vNormalMapUv, pesoSolo)"));
-    s.fragmentShader = f.replace("uniform sampler2D uLuz;", (f.includes("vec3 soltaLados(") ? "" : SOLTA) + "uniform sampler2D uLuz;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= nuvem(vLuzP.xz);"); };
-  m.customProgramCacheKey = () => chave + "solta" + mistura; return comTempo(m, doChao(nome));
+    s.fragmentShader = f.replace("uniform sampler2D uLuz;", (f.includes("vec3 soltaLados(") ? "" : SOLTA) + "uniform sampler2D uLuz;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= nuvem(vLuzP.xz);" + (/grama/.test(nome) ? " { vec2 sq = mat2(.45, .89, -.89, .45) * vLuzP.xz; float seco = smoothstep(.4, .9, onda((sq + 2.4 * sin(sq.yx * .37)) / 11. + 3.)); diffuseColor.rgb *= mix(vec3(.95, 1.02, .94), vec3(1.12, 1.01, .82), seco); }" : "")); };
+  m.customProgramCacheKey = () => chave + "solta" + mistura + /grama/.test(nome); return comTempo(m, doChao(nome));
 }
 /** Terreno com relevo: nas encostas íngremes aparece rocha, e as linhas de altura são opcionais. */
 export const curvas = { uCurvas: { value: 0 } };
