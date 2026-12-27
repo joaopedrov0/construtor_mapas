@@ -1,12 +1,12 @@
 /** Cores do terreno, da água e da grade, calculadas na placa de vídeo. */
-import { TOM } from "../cores";
-import { NUBLADO } from "../vida";
+import { TOM } from '../cores';
+import { NUBLADO } from '../vida';
 /** Recorte da ilha no céu e a luz que as ondas fazem no fundo do mar. Pede `vn`, `nublado` e `uLado`. */
-export const LUGAR = /* glsl */`uniform float uOnde, uTempo; uniform sampler2D uIlha;
+export const LUGAR = /* glsl */ `uniform float uOnde, uTempo; uniform sampler2D uIlha;
 void naIlha(vec2 p){ if(uOnde > .5 && uOnde < 1.5){ vec2 d = p/uLado-.5; if(length(d) > texture2D(uIlha, vec2(atan(d.y, d.x)/6.2831853+.5, .5)).r) discard; } }
 float banho(vec2 p){ float s = nublado(p); if(uOnde > 1.5){ vec2 q = p/uLado*1200.; float a = 1.-abs(vn(q*.07+uTempo*.16)-vn(q*.083-uTempo*.13+7.)), b = 1.-abs(vn(q*.17-uTempo*.2+3.)-vn(q*.15+uTempo*.17)); s *= .9+.5*pow(a, 14.)+.22*pow(b, 12.); } return s; }
 `;
-export const COMUM = /* glsl */`
+export const COMUM = /* glsl */ `
 uniform highp sampler2D uAlt; uniform sampler2D uCa, uCb, uTracos, uRocha, uGrama, uAreia; uniform float uLado, uY, uNeve; uniform vec2 uGrade; uniform vec4 uPincel; uniform float uTraco; uniform vec4 uTom[7]; uniform float uBrilho;
 ${TOM}
 ${NUBLADO}
@@ -25,14 +25,14 @@ vec3 marcas(vec3 c, vec2 p){
   if(uPincel.w > 0.){ float d = abs(length(p-uPincel.xy)-uPincel.z); c = mix(c, vec3(1.), (1.-smoothstep(px, px*2.2, d))*.9); }
   return c; }
 `;
-export const VERT_TERRENO = /* glsl */`
+export const VERT_TERRENO = /* glsl */ `
 ivec2 iq = ivec2(position.xz*512.+.5); float hv = texelFetch(uAlt, iq, 0).r; vec3 transformed = vec3(position.x*uLado, hv*uY, position.z*uLado);`;
-export const NORMAL_TERRENO = /* glsl */`
+export const NORMAL_TERRENO = /* glsl */ `
 ivec2 nq = ivec2(position.xz*512.+.5), nm = ivec2(512), nz = ivec2(0);
 float ne = texelFetch(uAlt, max(nq-ivec2(1,0), nz), 0).r-texelFetch(uAlt, min(nq+ivec2(1,0), nm), 0).r, nn = texelFetch(uAlt, max(nq-ivec2(0,1), nz), 0).r-texelFetch(uAlt, min(nq+ivec2(0,1), nm), 0).r;
 vec3 objectNormal = normalize(vec3(ne*uY, 2.*uLado/512., nn*uY));`;
 /** Preenche `cor`, `aspero` e `agua`, a partir de vP (km), vH (m) e vNm (normal). */
-export const COR_TERRENO = /* glsl */`
+export const COR_TERRENO = /* glsl */ `
 naIlha(vP); vec2 p = vP, u = p*60./uLado; vec4 ca = texture2D(uCa, p/uLado*(512./513.)+.5/513.), cb = texture2D(uCb, p/uLado*(512./513.)+.5/513.), tr = texture2D(uTracos, vec2(p.x, uLado-p.y)/uLado);
 float g1 = fb(u*.35), g2 = fb(u*1.7+9.), g3 = fb(u*6.+3.), iny = 1.-vNm.y;
 #define W(m) smoothstep(.34, .66, (m)+(g2-.5)*.5*step(.004, m))
@@ -59,7 +59,7 @@ float crosta = smoothstep(.4,.68, fb(u*2.2))*(.6+.4*vn(u*17.))*uBrilho; cor = mi
 cor = mix(cor, via*.8, rio*smoothstep(.3,.7,tr.g));
 float perto = max(smoothstep(.02,.42,cb.b), max(smoothstep(.02,.4,tr.r), (1.-smoothstep(0.,30.,vH))*.6)); vec3 brilho = uTom[4].rgb*uBrilho*(agua*(.85-crosta*.7)*(1.-smoothstep(.3,.7,tr.g)*rio)+perto*(1.-agua)*.22);
 cor *= banho(p); cor = marcas(cor, p);`;
-export const COR_MAR = /* glsl */`
+export const COR_MAR = /* glsl */ `
 naIlha(vP); vec2 p = vP, u = p*60./uLado; float fundo = -alturaEm(p), on = fb(u*1.3), raso = exp(-max(fundo,0.)/70.); if(fundo < -40.) discard;
 vec3 cor = mix(C(22.,58.,86.), C(38.,92.,112.), exp(-max(fundo,0.)/260.)); cor = mix(cor, C(92.,160.,156.), raso); cor *= .92+.16*on; cor = tom(cor, uTom[4], .11); float crosta = smoothstep(.4,.68, fb(u*1.6))*(.6+.4*vn(u*13.))*uBrilho; cor *= 1.-crosta*.6; vec3 brilho = uTom[4].rgb*uBrilho*(.85-crosta*.7);
 float esp = smoothstep(22., 4., fundo+(vn(u*9.)-.5)*22.)*smoothstep(-2., 2., fundo)*(1.-uBrilho); cor = mix(cor, vec3(.86,.92,.92), esp*.75);
@@ -67,7 +67,7 @@ float rota = smoothstep(.45,.7, texture2D(uTracos, vec2(p.x, uLado-p.y)/uLado).b
 float veu = max(max(smoothstep(0., 45., fundo)*.96, esp*.8), rota); cor *= nublado(p); cor = marcas(cor, p);`;
 export const POS_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 /** Quadro final: tom, filtro e fundo. `uParte` diz que pedaço da imagem é este, para a exportação em ladrilhos. */
-export const POS_F = /* glsl */`
+export const POS_F = /* glsl */ `
 varying vec2 vUv; uniform sampler2D uImg; uniform vec2 uPx; uniform vec4 uParte; uniform float uFiltro, uFundo;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }

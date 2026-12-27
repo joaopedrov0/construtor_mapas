@@ -1,5 +1,56 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231f2426'/%3E%3Cpath d='M4 12l8-7 8 7M7 10v9h10v-9M10 19v-5h4v5' fill='none' stroke='%23f2f5f4' stroke-width='1.8'/%3E%3C/svg%3E" /><meta name="description" content="Desenhe o mapa de um mundo para RPG de mesa: continentes, países, serras, mares e cidades." /><title>Construtor de mapas: mundo</title></head>
-  <body><div id="raiz"><div style="position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#171c1e;color:#f2f5f4;font:15px system-ui,sans-serif"><style>@keyframes roda{to{transform:rotate(360deg)}}</style><i style="width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:3px solid #39444a;border-top-color:#ffc247;animation:roda .9s linear infinite"></i>Carregando o editor…</div></div><script type="module" src="/src/mundo/main.tsx"></script></body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231f2426'/%3E%3Cpath d='M4 12l8-7 8 7M7 10v9h10v-9M10 19v-5h4v5' fill='none' stroke='%23f2f5f4' stroke-width='1.8'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Desenhe o mapa de um mundo para RPG de mesa: continentes, países, serras, mares e cidades."
+    />
+    <title>Construtor de mapas: mundo</title>
+  </head>
+  <body>
+    <div id="raiz">
+      <div
+        style="
+          position: fixed;
+          inset: 0;
+          display: grid;
+          place-content: center;
+          justify-items: center;
+          gap: 14px;
+          background: #171c1e;
+          color: #f2f5f4;
+          font:
+            15px system-ui,
+            sans-serif;
+        "
+      >
+        <style>
+          @keyframes roda {
+            to {
+              transform: rotate(360deg);
+            }
+          }</style
+        ><i
+          style="
+            width: 34px;
+            height: 34px;
+            box-sizing: border-box;
+            border-radius: 50%;
+            border: 3px solid #39444a;
+            border-top-color: #ffc247;
+            animation: roda 0.9s linear infinite;
+          "
+        ></i
+        >Carregando o editor…
+      </div>
+    </div>
+    <script type="module" src="/src/mundo/main.tsx"></script>
+  </body>
 </html>
