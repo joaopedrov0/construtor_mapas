@@ -10,12 +10,12 @@ O mapa em andamento fica salvo só no seu navegador. Use **Salvar** para baixar 
 
 ## Os quatro editores
 
-| Editor | Para quê |
-|---|---|
-| [Construções](https://joaopedrov0.github.io/construtor_mapas/) | Casas, castelos e cavernas por dentro, andar por andar |
+| Editor                                                                | Para quê                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [Construções](https://joaopedrov0.github.io/construtor_mapas/)        | Casas, castelos e cavernas por dentro, andar por andar        |
 | [Cidades](https://joaopedrov0.github.io/construtor_mapas/cidade.html) | Bairros, ruas, muralhas e movimento conforme a hora, até 3 km |
-| [Regiões](https://joaopedrov0.github.io/construtor_mapas/regiao.html) | Relevo, climas, rios, estradas e lugares |
-| [Mundo](https://joaopedrov0.github.io/construtor_mapas/mundo.html) | Continentes, países e mares, em mapa ou globo |
+| [Regiões](https://joaopedrov0.github.io/construtor_mapas/regiao.html) | Relevo, climas, rios, estradas e lugares                      |
+| [Mundo](https://joaopedrov0.github.io/construtor_mapas/mundo.html)    | Continentes, países e mares, em mapa ou globo                 |
 
 Um mapa pode guardar outro: o mundo gera regiões, a região guarda cidades e a cidade guarda construções. Tudo fica salvo no navegador; use **Salvar** para baixar o arquivo.
 
@@ -24,31 +24,39 @@ Um mapa pode guardar outro: o mundo gera regiões, a região guarda cidades e a 
     npm install
     npm run dev      # abre em http://localhost:5180
     npm run teste    # regras do modelo e do .uvtt
-    node testes/navegador.mjs   # uso completo no Chrome (com o dev ligado)
-    node testes/objetos.mjs     # formas livres e objetos no Chrome
-    node testes/luz.mjs         # iluminação e capturas à noite no Chrome
-    node testes/pecas.mjs       # importação de peças no Chrome
-    node testes/estilos.mjs     # estilos do mapa no Chrome
-    node testes/variacoes.mjs   # portas e janelas no Chrome
-    node testes/niveis.mjs      # escadas, altura do piso e varandas no Chrome
-    node testes/telhados.mjs    # telhados e vista de interior no Chrome
-    node testes/noTelhado.mjs   # chaminés, janelas de telhado e escadas no Chrome
-    node testes/jardim.mjs      # árvores, caminhos e cercas no Chrome
-    node testes/pontes.mjs      # pontes e copas transparentes no Chrome
-    node testes/relevo.mjs      # morros, valas e objetos na ponte no Chrome
-    node testes/duas.mjs        # planta e outra vista lado a lado no Chrome
-    node testes/passarelas.mjs # pontes entre andares no Chrome
-    node testes/tons.mjs        # tonalidade de pedras e madeiras no Chrome
-    node testes/chao.mjs        # tonalidade do chão, dos caminhos e da água no Chrome
-    node testes/repeticao.mjs   # mede se o padrão dos terrenos se repete e o custo por quadro (rode sozinho)
-    node testes/efeitos.mjs     # névoa, grama, filtros e o custo de cada um (rode sozinho)
-    node testes/chuva.mjs       # chuva, chão molhado e cômodos secos (rode sozinho)
-    node testes/organizacao.mjs # abre cada tipo da barra e confere atalhos, busca e sobreposição
-    node testes/casas.mjs       # casas em alturas diferentes, ponte entre elas e câmera livre no Chrome
-    node testes/obra.mjs        # giro, sustentação, cores, busca e painéis no Chrome
-    node testes/plantio.mjs     # área, linha, caminhos ligados e escada cercada no Chrome
-    sh testes/todos.sh          # todos os testes no Chrome, dois por vez
-    npm run build
+
+Para contribuir, instale também o formatador e o lint, que são conferidos a cada commit:
+
+    npm ci --prefix qualidade
+    npm run formatar      # arruma a formatação
+    npm run lint          # tamanho, complexidade e tipos
+
+O que já passava dos limites está em `qualidade/excecoes.json`, e a lista só pode diminuir. Depois de arrumar um caso, rode `npm run lint:enxugar`.
+node testes/navegador.mjs # uso completo no Chrome (com o dev ligado)
+node testes/objetos.mjs # formas livres e objetos no Chrome
+node testes/luz.mjs # iluminação e capturas à noite no Chrome
+node testes/pecas.mjs # importação de peças no Chrome
+node testes/estilos.mjs # estilos do mapa no Chrome
+node testes/variacoes.mjs # portas e janelas no Chrome
+node testes/niveis.mjs # escadas, altura do piso e varandas no Chrome
+node testes/telhados.mjs # telhados e vista de interior no Chrome
+node testes/noTelhado.mjs # chaminés, janelas de telhado e escadas no Chrome
+node testes/jardim.mjs # árvores, caminhos e cercas no Chrome
+node testes/pontes.mjs # pontes e copas transparentes no Chrome
+node testes/relevo.mjs # morros, valas e objetos na ponte no Chrome
+node testes/duas.mjs # planta e outra vista lado a lado no Chrome
+node testes/passarelas.mjs # pontes entre andares no Chrome
+node testes/tons.mjs # tonalidade de pedras e madeiras no Chrome
+node testes/chao.mjs # tonalidade do chão, dos caminhos e da água no Chrome
+node testes/repeticao.mjs # mede se o padrão dos terrenos se repete e o custo por quadro (rode sozinho)
+node testes/efeitos.mjs # névoa, grama, filtros e o custo de cada um (rode sozinho)
+node testes/chuva.mjs # chuva, chão molhado e cômodos secos (rode sozinho)
+node testes/organizacao.mjs # abre cada tipo da barra e confere atalhos, busca e sobreposição
+node testes/casas.mjs # casas em alturas diferentes, ponte entre elas e câmera livre no Chrome
+node testes/obra.mjs # giro, sustentação, cores, busca e painéis no Chrome
+node testes/plantio.mjs # área, linha, caminhos ligados e escada cercada no Chrome
+sh testes/todos.sh # todos os testes no Chrome, dois por vez
+npm run build
 
 O projeto fica salvo no navegador; "Salvar arquivo" gera um `.construcao.json` para guardar ou mover.
 

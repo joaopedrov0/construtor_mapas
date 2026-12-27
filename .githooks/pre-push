@@ -1,0 +1,3 @@
+#!/bin/sh
+# Tipos e testes de regras antes de cada envio.
+npm run -s tipos && npm run -s teste

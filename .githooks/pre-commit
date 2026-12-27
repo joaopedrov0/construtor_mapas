@@ -1,0 +1,5 @@
+#!/bin/sh
+# Formato e lint antes de cada commit.
+if [ ! -d qualidade/node_modules ]; then echo "Antes do primeiro commit, rode: npm ci --prefix qualidade"; exit 1; fi
+git diff --cached --name-only -z --diff-filter=ACMR | xargs -0 -r node qualidade/node_modules/prettier/bin/prettier.cjs --check --ignore-unknown || { echo "Rode: npm run formatar"; exit 1; }
+npm run -s lint -- --cache --cache-strategy content --cache-location qualidade/node_modules/.cache/eslint/

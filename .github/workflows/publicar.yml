@@ -23,6 +23,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix qualidade
+      - run: npm run formato
+      - run: npm run lint
       - run: npm run teste
       - run: npm run build
       - uses: actions/configure-pages@v6

@@ -1,0 +1,13 @@
+{
+  "name": "construtor-mapas-qualidade",
+  "private": true,
+  "description": "Formatação e lint. Fica à parte porque o typescript-eslint ainda não aceita o TypeScript 7 do projeto.",
+  "type": "module",
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0"
+  }
+}

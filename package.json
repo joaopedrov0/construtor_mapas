@@ -8,7 +8,12 @@
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
     "tipos": "tsc --noEmit",
-    "teste": "vitest run"
+    "teste": "vitest run",
+    "formatar": "node qualidade/node_modules/prettier/bin/prettier.cjs --write .",
+    "formato": "node qualidade/node_modules/prettier/bin/prettier.cjs --check .",
+    "lint": "node qualidade/node_modules/eslint/bin/eslint.js -c qualidade/eslint.config.mjs --suppressions-location qualidade/excecoes.json src",
+    "lint:enxugar": "node qualidade/node_modules/eslint/bin/eslint.js -c qualidade/eslint.config.mjs --suppressions-location qualidade/excecoes.json src --prune-suppressions",
+    "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
     "react": "^19.3.1",
