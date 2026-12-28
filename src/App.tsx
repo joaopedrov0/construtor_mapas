@@ -56,6 +56,7 @@ import {
   salvarConjunto,
   salvarProjeto,
 } from './exportar';
+import { baixarVarios } from './salvar';
 import {
   cercar,
   limites,
@@ -2813,9 +2814,14 @@ export function App() {
   }, [menu]);
   useEffect(() => {
     const t = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest?.('input:not([type=checkbox]),select,textarea')) return;
       const k = e.key.toLowerCase(),
         q = usar.getState();
+      if ((e.ctrlKey || e.metaKey) && k === 's') {
+        e.preventDefault();
+        salvarProjeto(q.p);
+        return;
+      }
+      if ((e.target as HTMLElement).closest?.('input:not([type=checkbox]),select,textarea')) return;
       if (e.ctrlKey || e.metaKey) {
         if (k === 'z') {
           e.preventDefault();
@@ -2823,9 +2829,6 @@ export function App() {
         } else if (k === 'y') {
           e.preventDefault();
           q.refazer();
-        } else if (k === 's') {
-          e.preventDefault();
-          salvarProjeto(q.p);
         } else if (k === 'k') {
           e.preventDefault();
           setAcha(true);
@@ -3396,10 +3399,12 @@ export function App() {
                 disabled={!!ocupado}
                 onClick={() =>
                   fazer('Exportando todas as capturas…', async () => {
-                    for (const c of usar.getState().p.capturas) {
-                      await exportarPng(motor!, p, c);
-                      await new Promise((r) => setTimeout(r, 250));
-                    }
+                    await baixarVarios(async () => {
+                      for (const c of usar.getState().p.capturas) {
+                        await exportarPng(motor!, p, c);
+                        await new Promise((r) => setTimeout(r, 250));
+                      }
+                    });
                   })
                 }
               >

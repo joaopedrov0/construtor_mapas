@@ -1,5 +1,6 @@
 /** Menu inicial: a página já vem pronta; aqui só entra o nome do mapa em andamento de cada editor. */
 import { lerItem } from '../correio';
+import { avisarVersao } from './versao';
 
 /** Onde cada editor guarda o mapa aberto. */
 const GUARDADOS: Record<string, string> = { cidade: 'cidade', regiao: 'aberta', mundo: 'mundo' };
@@ -25,8 +26,12 @@ async function mostrar(a: HTMLAnchorElement) {
 if (new URLSearchParams(location.search).has('trazer'))
   // endereço antigo do editor de construções, de abas abertas antes do menu existir
   location.replace(`./construcao.html${location.search}`);
-else
+else {
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a[data-mapa]'))
     mostrar(a).catch(() => {
       // guardado ilegível: o cartão fica só com a descrição
     });
+  avisarVersao().catch(() => {
+    // sem internet: tenta de novo na próxima vez
+  });
+}

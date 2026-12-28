@@ -7,7 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 const PORTA = 9333,
+  VERSAO = 'https://api.github.com/repos/joaopedrov0/construtor_mapas/releases/latest',
   dados = fs.mkdtempSync(path.join(os.tmpdir(), 'construtor-teste-')),
+  salvos = fs.mkdtempSync(path.join(os.tmpdir(), 'construtor-salvos-')),
   exe = path.resolve('src-tauri/target/release/construtor-mapas.exe'),
   ok = (t) => console.log('ok  ' + t),
   dorme = (ms) => new Promise((f) => setTimeout(f, ms)),
@@ -17,6 +19,7 @@ async function abrir() {
     env: {
       ...process.env,
       WEBVIEW2_USER_DATA_FOLDER: dados,
+      CONSTRUTOR_SALVAR_EM: salvos,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORTA}`,
     },
   });
@@ -67,6 +70,7 @@ const vigiar = (p) => {
     if (m.type() === 'error') erros.push(m.text());
   });
   p.on('request', (r) => {
+    if (r.url() === VERSAO) return;
     if (!/^(https?:\/\/tauri\.localhost|http:\/\/ipc\.localhost|blob:|data:|about:)/.test(r.url()))
       fora.push(r.url());
   });
@@ -83,6 +87,21 @@ try {
   await p.waitForFunction(() => [...document.images].every((i) => i.naturalWidth === 1200));
   assert.match(await p.locator('footer').innerText(), /neste computador/);
   ok('o menu abre com as prévias');
+  const responder = (tag_name) =>
+    p.route(VERSAO, (r) =>
+      r.fulfill({ json: { tag_name }, headers: { 'access-control-allow-origin': '*' } }),
+    );
+  await responder('v99.0.0');
+  await p.reload();
+  assert.match(await p.locator('.versao').innerText(), /versão nova, a 99\.0\.0/);
+  await p.screenshot({ path: '../testes/saida/app_versao.png' });
+  await p.unroute(VERSAO);
+  await responder('v0.0.1');
+  await p.reload();
+  await dorme(800);
+  assert.equal(await p.locator('.versao').count(), 0);
+  await p.unroute(VERSAO);
+  ok('avisa só quando há versão mais nova');
   const editores = [
     ['cidade', 'usarCidade'],
     ['regiao', 'usarRegiao'],
@@ -99,6 +118,11 @@ try {
   ok('os quatro editores abrem');
   await p.getByLabel('Nome do projeto').fill('Forte de Teste');
   await dorme(1500);
+  await p.locator('body').press('Control+s');
+  await p.locator('.pendente').waitFor({ state: 'detached' });
+  const arquivo = path.join(salvos, 'Forte_de_Teste.construcao.json');
+  assert.equal(JSON.parse(fs.readFileSync(arquivo, 'utf8')).nome, 'Forte de Teste');
+  ok('salvar escreve o arquivo na pasta escolhida');
   await p.getByRole('button', { name: 'Menu do projeto', exact: true }).click();
   await p.getByRole('button', { name: 'Jogar nesta construção' }).click();
   const mesa = await janelaCom(/mesa\.html/);
@@ -129,5 +153,6 @@ try {
 } finally {
   for (const a of abertos) if (a.exitCode === null) a.kill();
   await dorme(1500);
+  fs.rmSync(salvos, { recursive: true, force: true });
   fs.rmSync(dados, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }

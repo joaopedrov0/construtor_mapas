@@ -1,5 +1,6 @@
 /** Arquivo e salvamento automático dos editores de regiões, cidades e mundo. */
-import { baixar, guardarItem, lerItem } from '../correio';
+import { guardarItem, lerItem } from '../correio';
+import { baixarOuAvisar } from '../salvar';
 import type { Acoes, Campo, Comum } from './historia';
 
 type Estado<R, A, C> = Comum<R, A, C> & Pick<Acoes<R, A, C>, 'abrir'>;
@@ -73,8 +74,14 @@ export function criarArquivo<R extends { nome: string }, A, C, G>(o: Opcoes<R, A
       const { r } = o.usar.getState(),
         nome = `${nomeArquivo()}.${o.tipo}.json`,
         dados = JSON.stringify({ ...r, [o.parte]: await o.guardar(o.campo.copia()) });
-      baixar(new Blob([dados], { type: 'application/json' }), nome);
-      if (o.usar.getState().r === r) o.usar.setState({ pendente: false });
+      const salvou = await baixarOuAvisar(
+        new Blob([dados], { type: 'application/json' }),
+        nome,
+        (aviso) => {
+          o.usar.setState({ aviso });
+        },
+      );
+      if (salvou && o.usar.getState().r === r) o.usar.setState({ pendente: false });
       await guarda.gravar();
     },
     abrirArquivo: async (f?: File) => {

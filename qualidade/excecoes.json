@@ -376,7 +376,7 @@
   },
   "src/correio.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 2
@@ -536,7 +536,7 @@
   },
   "src/exportar.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 1

@@ -1,6 +1,6 @@
 /** Controles das bandejas dos editores de regiões, cidades e mundo. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { baixar } from '../correio';
+import { baixar, baixarVarios } from '../salvar';
 import { Icone, type NomeIcone } from '../icones';
 import { Barra, num } from '../partes';
 
@@ -268,8 +268,7 @@ export interface Foto {
 export function useFotos(avisar: (aviso: string) => void): [boolean, (l: Foto[]) => void] {
   const [ocupado, setOcupado] = useState(false);
   const gerar = async (l: Foto[]) => {
-    setOcupado(true);
-    try {
+    const tirar = async () => {
       for (const [i, f] of l.entries()) {
         avisar(
           l.length > 1
@@ -278,8 +277,12 @@ export function useFotos(avisar: (aviso: string) => void): [boolean, (l: Foto[])
         );
         await pausa();
         const c = f.tirar();
-        baixar(await png(c), `${f.nome}-${String(c.width)}x${String(c.height)}.png`);
+        await baixar(await png(c), `${f.nome}-${String(c.width)}x${String(c.height)}.png`);
       }
+    };
+    setOcupado(true);
+    try {
+      await (l.length > 1 ? baixarVarios(tirar) : tirar());
       avisar('');
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e));

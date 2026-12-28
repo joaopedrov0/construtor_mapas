@@ -65,7 +65,7 @@ O projeto fica salvo no navegador; "Salvar arquivo" gera um `.construcao.json` p
 
 ## Aplicativo para Windows
 
-A pasta `aplicativo/` empacota o mesmo site em um programa instalável, com [Tauri](https://tauri.app). Ele funciona sem internet e guarda os mapas separado do navegador: para levar um mapa de um para o outro, use Salvar e Abrir. Precisa do Rust e das ferramentas de C++ do Visual Studio.
+A pasta `aplicativo/` empacota o mesmo site em um programa instalável, com [Tauri](https://tauri.app). Ele funciona sem internet: a única consulta é a da página de versões do GitHub, ao abrir o menu, para avisar quando há uma versão mais nova. Ao salvar, pergunta a pasta. E guarda os mapas separado do navegador: para levar um mapa de um para o outro, use Salvar e Abrir. Precisa do Rust e das ferramentas de C++ do Visual Studio.
 
     npm ci --prefix aplicativo
     cd aplicativo

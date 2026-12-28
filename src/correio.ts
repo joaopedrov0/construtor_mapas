@@ -32,11 +32,3 @@ export interface Envio {
   nome: string;
   dados: string;
 }
-export function baixar(b: Blob, nome: string) {
-  const u = URL.createObjectURL(b),
-    a = document.createElement('a');
-  a.href = u;
-  a.download = nome;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(u), 10000);
-}

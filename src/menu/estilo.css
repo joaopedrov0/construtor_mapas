@@ -99,6 +99,12 @@ strong {
 .texto span {
   color: #d5dcdd;
 }
+.versao {
+  color: #ffd27a;
+}
+.versao a {
+  color: inherit;
+}
 em {
   font-style: normal;
   font-size: 14px;

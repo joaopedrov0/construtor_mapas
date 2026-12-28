@@ -1,6 +1,8 @@
 //! Aplicativo de computador: mostra o mesmo site, guardado dentro do programa, em uma janela própria.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod salvar;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
@@ -57,6 +59,11 @@ fn janela(app: &AppHandle, url: WebviewUrl) -> WebviewWindowBuilder<'_, Wry, App
 
 fn main() {
     tauri::Builder::default()
+        .manage(salvar::Pasta::default())
+        .invoke_handler(tauri::generate_handler![
+            salvar::salvar,
+            salvar::escolher_pasta
+        ])
         .setup(|app| {
             janela(app.handle(), WebviewUrl::App("index.html".into()))
                 .maximized(true)

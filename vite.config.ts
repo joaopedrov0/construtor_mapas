@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import aplicativo from './aplicativo/src-tauri/tauri.conf.json' with { type: 'json' };
 
 /** No aplicativo instalável não há navegador: os avisos que falam dele mudam na montagem. */
 const TROCAS: [RegExp, string][] = [
@@ -21,6 +22,7 @@ const textosDoAplicativo = (): Plugin => ({
 // base relativa: serve em qualquer endereço, inclusive no subendereço do GitHub Pages
 export default defineConfig(({ mode }) => ({
   base: './',
+  define: { 'import.meta.env.VITE_VERSAO': JSON.stringify(aplicativo.version) },
   plugins: [react(), ...(mode === 'aplicativo' ? [textosDoAplicativo()] : [])],
   // Os geradores de mapa são pesados: com o computador ocupado, passam dos 5 s de fábrica.
   test: { testTimeout: 30_000 },

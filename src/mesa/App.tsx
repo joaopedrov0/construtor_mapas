@@ -1,6 +1,7 @@
 /** Mesa de jogo em um computador só: o mestre nesta janela e, se quiser, os jogadores em outra. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { baixar, lerItem, tirarItem, type Envio } from '../correio';
+import { lerItem, tirarItem, type Envio } from '../correio';
+import { baixarOuAvisar } from '../salvar';
 import { converter } from '../estilos';
 import { torre } from '../exemplo';
 import { Icone } from '../icones';
@@ -61,7 +62,7 @@ function salvar() {
   const k = usar.getState().mesa;
   if (!k) return;
   const pecas = doProjeto(k.p);
-  baixar(
+  void baixarOuAvisar(
     new Blob([JSON.stringify({ ...paraGuardar(k), ...(pecas.length ? { pecas } : {}) })], {
       type: 'application/json',
     }),
@@ -71,6 +72,7 @@ function salvar() {
         .trim()
         .replace(/ +/g, '_') || 'Mesa'
     }.mesa.json`,
+    avisar,
   );
 }
 /** Recorta o meio da imagem em um quadrado pequeno: ela vai junto no arquivo da mesa. */
