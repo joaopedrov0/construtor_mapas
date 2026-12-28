@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => ({
   base: './',
   define: { 'import.meta.env.VITE_VERSAO': JSON.stringify(aplicativo.version) },
   plugins: [react(), ...(mode === 'aplicativo' ? [textosDoAplicativo()] : [])],
+  // A compilação do aplicativo troca milhares de arquivos: vigiá-los faz o servidor acumular memória até travar o computador.
+  server: {
+    watch: { ignored: ['**/aplicativo/src-tauri/target/**', '**/testes/saida/**', '**/dist/**'] },
+  },
   // Os geradores de mapa são pesados: com o computador ocupado, passam dos 5 s de fábrica.
   test: { testTimeout: 30_000 },
   build: {
