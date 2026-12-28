@@ -78,7 +78,7 @@ try {
           }),
         ];
       }, fs.readFileSync(n).toString('base64'));
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await foto('l1_dia');
   await ir('Inclinada');
   await est(() => {

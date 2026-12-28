@@ -127,7 +127,7 @@ async function testar(e, { M, traca, pinta, oque }) {
   // menu
   await bt('Menu do mapa').click();
   const menu = p.locator('.menu');
-  assert.equal(await menu.getByRole('link').count(), 3);
+  assert.equal(await menu.getByRole('link').count(), 4);
   await tecla('Escape');
   assert.equal(await menu.count(), 0);
   await bt('Menu do mapa').click();

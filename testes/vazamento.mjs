@@ -86,7 +86,10 @@ const calor = async (nome, pts) => {
   );
 };
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Inclinada');
   await ir.hora('Noite');
   await ir.recolhe();

@@ -44,7 +44,7 @@ const poe = async (rotulo, v) => {
   await c.press('Enter');
 };
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await ir('Novo');
   await p.evaluate(() => {
     const s = window.usar.getState(),

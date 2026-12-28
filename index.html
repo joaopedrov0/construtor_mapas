@@ -10,47 +10,76 @@
     />
     <meta
       name="description"
-      content="Monte construções em 3D para RPG de mesa e exporte cada andar como mapa."
+      content="Monte construções, cidades, regiões e mundos para RPG de mesa, exporte os mapas e jogue neles."
     />
     <title>Construtor de mapas</title>
+    <link rel="stylesheet" href="/src/menu/estilo.css" />
   </head>
   <body>
-    <div id="raiz">
-      <div
-        style="
-          position: fixed;
-          inset: 0;
-          display: grid;
-          place-content: center;
-          justify-items: center;
-          gap: 14px;
-          background: #171c1e;
-          color: #f2f5f4;
-          font:
-            15px system-ui,
-            sans-serif;
-        "
-      >
-        <style>
-          @keyframes roda {
-            to {
-              transform: rotate(360deg);
-            }
-          }</style
-        ><i
-          style="
-            width: 34px;
-            height: 34px;
-            box-sizing: border-box;
-            border-radius: 50%;
-            border: 3px solid #39444a;
-            border-top-color: #ffc247;
-            animation: roda 0.9s linear infinite;
-          "
-        ></i
-        >Carregando o editor…
-      </div>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
+    <main>
+      <header>
+        <h1>Construtor de mapas</h1>
+        <p>O que você quer abrir?</p>
+      </header>
+      <ul>
+        <li>
+          <a href="./construcao.html" data-mapa="construcao">
+            <img src="/src/menu/construcao.webp" alt="" width="1200" height="750" />
+            <span class="texto">
+              <strong>Construções</strong>
+              <span>Casas, castelos e cavernas por dentro, andar por andar</span>
+              <em hidden></em>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="./cidade.html" data-mapa="cidade">
+            <img src="/src/menu/cidade.webp" alt="" width="1200" height="750" />
+            <span class="texto">
+              <strong>Cidades</strong>
+              <span>Bairros, ruas, muralhas e movimento conforme a hora</span>
+              <em hidden></em>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="./regiao.html" data-mapa="regiao">
+            <img src="/src/menu/regiao.webp" alt="" width="1200" height="750" />
+            <span class="texto">
+              <strong>Regiões</strong>
+              <span>Relevo, climas, rios, estradas e lugares</span>
+              <em hidden></em>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="./mundo.html" data-mapa="mundo">
+            <img src="/src/menu/mundo.webp" alt="" width="1200" height="750" />
+            <span class="texto">
+              <strong>Mundo</strong>
+              <span>Continentes, países e mares, em mapa ou globo</span>
+              <em hidden></em>
+            </span>
+          </a>
+        </li>
+        <li>
+          <a href="./mesa.html" data-mapa="mesa">
+            <img src="/src/menu/mesa.webp" alt="" width="1200" height="750" />
+            <span class="texto">
+              <strong>Mesa de jogo</strong>
+              <span>Fichas, portas e névoa nas suas construções</span>
+              <em hidden></em>
+            </span>
+          </a>
+        </li>
+      </ul>
+      <footer>
+        Os mapas ficam salvos só neste navegador. Código aberto, licença MIT:
+        <a href="https://github.com/joaopedrov0/construtor_mapas">ver no GitHub</a>. Modelos e
+        texturas CC0 da <a href="https://polyhaven.com">Poly Haven</a> e do
+        <a href="https://kaylousberg.com">KayKit, de Kay Lousberg</a>.
+      </footer>
+    </main>
+    <script type="module" src="/src/menu/main.ts"></script>
   </body>
 </html>

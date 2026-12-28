@@ -56,7 +56,7 @@ const tam = (n) => {
 };
 const ir = await ajuda(p);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   console.log(
     'gpu:',
     await est(() => {

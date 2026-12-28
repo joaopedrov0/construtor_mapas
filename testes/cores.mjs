@@ -119,7 +119,10 @@ try {
     ok('mundo: conjuntos nos dois estilos, só tinta sem cores');
   }
   if (parte === 'construcao') {
-    await p.goto('http://localhost:5180/', { waitUntil: 'networkidle', timeout: 25000 });
+    await p.goto('http://localhost:5180/construcao.html', {
+      waitUntil: 'networkidle',
+      timeout: 25000,
+    });
     await ir('Novo');
     await est(() =>
       usar.getState().mudar((p) => {

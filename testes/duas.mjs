@@ -56,7 +56,10 @@ const clica = async (v, x, y) => {
     await p.waitForTimeout(80);
   };
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await foto('g1_exemplo');
   await ir('Novo');
   await p.keyboard.press('r');

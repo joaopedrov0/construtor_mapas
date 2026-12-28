@@ -67,7 +67,10 @@ const arrasta = async (botao, dx, dy) => {
   await p.mouse.up({ button: botao });
 };
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   // casa A em um morro de 6 m, casa B na planície, vale entre elas
   await est(async () => {

@@ -81,7 +81,10 @@ const casa = (o) =>
     window.motor.enquadrar();
   }, o);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'domcontentloaded', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'domcontentloaded',
+    timeout: 25000,
+  });
   await p.locator('.carregando').waitFor({ timeout: 15000 });
   await p.locator('.carregando').waitFor({ state: 'detached', timeout: 20000 });
   ok('aviso ao abrir o editor, até o mapa aparecer');

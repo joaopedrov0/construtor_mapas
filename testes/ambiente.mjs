@@ -62,7 +62,7 @@ try {
         await p.waitForTimeout(700);
         return (await est(() => palco.quadros)) - a;
       };
-    await p.goto('http://localhost:5180/', { waitUntil: 'domcontentloaded' });
+    await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.usar?.getState().carregando === null, null, {
       timeout: 40000,
     });

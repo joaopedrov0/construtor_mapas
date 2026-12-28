@@ -75,7 +75,7 @@ export function Encaixe({
       } satisfies Envio);
       if (w)
         w.location.href = new URL(
-          cid ? './cidade.html?trazer' : './index.html?trazer',
+          cid ? './cidade.html?trazer' : './construcao.html?trazer',
           location.href,
         ).href;
       else aviso('O navegador bloqueou a nova aba.');

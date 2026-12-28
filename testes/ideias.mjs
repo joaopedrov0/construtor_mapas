@@ -26,7 +26,7 @@ const media = () =>
   });
 try {
   // ---- construção
-  await p.goto('http://localhost:5180/');
+  await p.goto('http://localhost:5180/construcao.html');
   await p.waitForFunction(() => window.usar && !usar.getState().carregando, null, {
     timeout: 30000,
   });

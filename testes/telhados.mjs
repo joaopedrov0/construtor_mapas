@@ -71,7 +71,10 @@ const ultima = async () => {
 };
 const ir = await ajuda(p);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await p.keyboard.press('r');
   await arrasta([0.5, 0.5], [7.5, 5.5]);

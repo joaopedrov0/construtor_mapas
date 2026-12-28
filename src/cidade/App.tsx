@@ -1167,7 +1167,7 @@ export function App() {
         exemplo={() => {
           sortear(EXEMPLO);
         }}
-        outros={['index', 'regiao', 'mundo']}
+        outros={['construcao', 'regiao', 'mundo']}
         teclas="Botão direito move. Roda aproxima. Shift + botão direito gira. S seleciona, R mede, X apaga, M mostra o movimento. Ctrl+Z desfaz."
         novo={
           <Nova

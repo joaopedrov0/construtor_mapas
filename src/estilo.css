@@ -524,6 +524,56 @@ a {
   text-underline-offset: 2px;
 }
 
+a.botao {
+  display: inline-grid;
+  place-items: center;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--ladrilho);
+  text-decoration: none;
+}
+a.botao:hover {
+  background: var(--passa);
+}
+
+/* aviso de quem abre pelo celular */
+.celular {
+  width: min(360px, calc(100vw - 32px));
+  padding: 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fundo);
+  color: var(--tx);
+  font-size: 16px;
+}
+.celular::backdrop {
+  background: #171c1e;
+}
+.celular h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.celular p {
+  margin: 0 0 20px;
+  color: var(--tx2);
+}
+.celular :is(button, a) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+}
+.celular button {
+  background: var(--tx);
+  color: var(--fundo);
+}
+.celular button:hover:not(:disabled) {
+  background: #fff;
+}
+
 /* barra e bandeja */
 footer {
   position: absolute;

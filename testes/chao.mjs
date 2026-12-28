@@ -53,7 +53,10 @@ const cor = async (x, y, andar = 0) => {
   },
   longe = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await est(() =>
     window.usar.getState().mudar((p) => {

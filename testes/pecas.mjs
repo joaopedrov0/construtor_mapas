@@ -77,7 +77,7 @@ try {
     },
     medida = (t) => sel().getByText(t).waitFor();
   const abre = async (g) => {
-    await g.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+    await g.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
     await g.waitForFunction(() => window.usar.getState().versao > 0);
   };
   await abre(p);

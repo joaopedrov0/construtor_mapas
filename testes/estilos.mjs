@@ -22,7 +22,7 @@ const foto = (n) => p.waitForTimeout(350).then(() => p.screenshot({ path: S + n 
 const ir = await ajuda(p);
 try {
   const t0 = Date.now();
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.usar.getState().versao > 1);
   console.log('carregou em', Date.now() - t0, 'ms');
   await foto('est_1_cima');

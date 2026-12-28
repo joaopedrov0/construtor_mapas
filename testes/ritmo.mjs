@@ -8,7 +8,7 @@ const b = await chromium.launch({
   }),
   ok = (t) => console.log('ok  ' + t),
   EDITORES = [
-    ['', 'motor', 'usar'],
+    ['construcao.html', 'motor', 'usar'],
     ['regiao.html', 'motorRegiao', 'usarRegiao'],
     ['cidade.html', 'motorCidade', 'usarCidade'],
     ['mundo.html', 'motorMundo', 'usarMundo'],

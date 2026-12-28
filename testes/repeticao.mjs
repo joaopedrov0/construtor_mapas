@@ -35,7 +35,10 @@ const ir = await ajuda(p),
       ['rocha', 3],
     ]);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   const r = {};
   for (const [t, tam] of LISTA) {

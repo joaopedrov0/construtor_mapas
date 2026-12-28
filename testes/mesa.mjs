@@ -311,7 +311,7 @@ try {
   assert.equal(await est(() => Object.keys(window.usarMesa.getState().mesa.visto).length), 2);
   ok('recarregar a página mantém a mesa');
   const ed = olha(await cx.newPage());
-  await ed.goto('http://localhost:5180/', { waitUntil: 'load' });
+  await ed.goto('http://localhost:5180/construcao.html', { waitUntil: 'load' });
   await ed.waitForFunction(() => window.usar && !window.usar.getState().carregando, null, {
     timeout: 30000,
   });

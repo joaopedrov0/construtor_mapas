@@ -86,7 +86,10 @@ const arestas = async (t) =>
   Object.values((await P()).andares[0].arestas).filter((q) => q === t).length;
 const ir = await ajuda(p);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await p.keyboard.press('r');
   await arrasta([0.5, 0.5], [4.5, 3.5]);

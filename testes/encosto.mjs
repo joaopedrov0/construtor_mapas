@@ -38,7 +38,7 @@ const obs = () => p.evaluate(() => window.usar.getState().p.andares[0].objetos),
   longe = (o) => Math.hypot(o.x - 5, o.y - 5),
   perto = (a, g) => assert.ok(Math.abs(((a - g + 540) % 360) - 180) <= 3, `${a} deveria ser ${g}`);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => window.usar.getState().versao > 0);
   await p.evaluate(async () => {
     const { circulo, novoAndar } = await import('/src/modelo.ts'),

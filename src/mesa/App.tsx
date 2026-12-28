@@ -884,7 +884,9 @@ export function App() {
                   <section>
                     <h2>Editores</h2>
                     <p className="nota">
-                      <a href="./index.html">Editor de construções</a>
+                      <a href="./index.html">Menu inicial</a>
+                      <br />
+                      <a href="./construcao.html">Editor de construções</a>
                       <br />
                       <a href="./cidade.html">Editor de cidades</a>
                       <br />
@@ -1083,7 +1085,7 @@ export function App() {
                 <button onClick={() => void porNaMesa(converter(torre(), 'realista'))}>
                   Usar o exemplo
                 </button>
-                <a className="botao" href="./index.html">
+                <a className="botao" href="./construcao.html">
                   Ir ao editor
                 </a>
               </div>

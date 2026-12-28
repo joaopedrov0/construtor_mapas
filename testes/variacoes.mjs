@@ -37,7 +37,7 @@ const px = (x, y) =>
   an = () => est(() => window.usar.getState().p.andares[0]);
 const ir = await ajuda(p);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await ir('Novo');
   await p.keyboard.press('r');
   await p.mouse.move(...(await px(0.5, 0.5)));

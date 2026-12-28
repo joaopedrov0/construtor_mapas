@@ -97,7 +97,7 @@ const Historico = ({ s, oque, salvar }: { s: Mapa; oque: string; salvar: () => u
 );
 
 const EDITORES = {
-  index: ['Editor de construções', 'casas, castelos e cavernas por dentro.'],
+  construcao: ['Editor de construções', 'casas, castelos e cavernas por dentro.'],
   cidade: ['Editor de cidades', 'bairros, ruas e movimento.'],
   regiao: ['Editor de regiões', 'relevo, climas, rios e estradas.'],
   mundo: ['Editor de mundo', 'continentes, países e mares.'],
@@ -130,6 +130,9 @@ const Menu = ({
         Salvar arquivo
       </button>
       {exemplo && <button onClick={p.comMenu(exemplo)}>Exemplo</button>}
+      <a className="botao" href="./index.html">
+        Menu inicial
+      </a>
     </div>
     {novo}
     <section>

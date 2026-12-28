@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-// cinco páginas: os editores de construções, de cidades, de regiões e de mundo, e a mesa de jogo
+// seis páginas: o menu inicial, os editores de construções, de cidades, de regiões e de mundo, e a mesa de jogo
 // base relativa: serve em qualquer endereço, inclusive no subendereço do GitHub Pages
 export default defineConfig({
   base: './',
@@ -11,6 +11,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: 'index.html',
+        construcao: 'construcao.html',
         regiao: 'regiao.html',
         mundo: 'mundo.html',
         cidade: 'cidade.html',

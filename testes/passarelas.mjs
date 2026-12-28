@@ -55,7 +55,10 @@ const passa = async (x, y, v) => p.mouse.move(...(await px(x, y, v))),
     }, z),
   andar = (n) => est((n) => window.usar.getState().por({ andar: n }), n);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await est(() => {
     const s = window.usar.getState();

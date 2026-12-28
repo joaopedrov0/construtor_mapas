@@ -955,7 +955,7 @@ export function App() {
         salvar={salvar}
         abrir={abrirArquivo}
 
-        outros={['regiao', 'cidade', 'index']}
+        outros={['regiao', 'cidade', 'construcao']}
         teclas="Botão direito move. Roda aproxima. S seleciona, R mede, X apaga, G mostra o globo. Ctrl+Z desfaz."
         novo={<Novo p={p} />}
         mudarNome={(nome) => {

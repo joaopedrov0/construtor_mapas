@@ -3498,6 +3498,9 @@ export function App() {
                 >
                   Jogar nesta construção
                 </button>
+                <a className="botao" href="./index.html">
+                  Menu inicial
+                </a>
               </div>
               <EstiloDoMapa />
               <section>

@@ -62,7 +62,7 @@ const an = () =>
   noPainel = (n) => p.locator('aside').getByRole('button', { name: n, exact: true });
 const ir = await ajuda(p);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await ir('Novo');
   await p.keyboard.press('r');
   await arrasta([0.5, 0.5], [9.5, 7.5]);

@@ -59,7 +59,7 @@ try {
   const an = () => est(() => window.usar.getState().p.andares[window.usar.getState().andar]),
     obj = async (t) => (await an()).objetos.filter((o) => o.tipo === t),
     perto = (a, b, e = 0.06) => assert.ok(Math.abs(a - b) <= e, `${a} longe de ${b}`);
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle' });
+  await p.goto('http://localhost:5180/construcao.html', { waitUntil: 'networkidle' });
   await foto('o1_exemplo_terreo');
   await ir('Inclinada');
   await foto('o2_exemplo_inclinada');

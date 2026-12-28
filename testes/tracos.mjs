@@ -99,7 +99,7 @@ const em = (x, y) =>
       [d, zoom, alvo],
     );
 try {
-  await p.goto('http://localhost:5180/');
+  await p.goto('http://localhost:5180/construcao.html');
   await p.waitForFunction(() => window.usar && !usar.getState().carregando, null, {
     timeout: 30000,
   });

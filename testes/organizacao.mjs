@@ -25,7 +25,10 @@ try {
         await p.locator('.tipos button[aria-pressed="true"]').textContent(),
       ].join('/'),
     foto = (n) => p.screenshot({ path: S + n + '.png' });
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Exemplo');
   await p.waitForTimeout(500);
   const caixas = () =>

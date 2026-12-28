@@ -44,7 +44,10 @@ const cor = () =>
     return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
   });
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await est(() =>
     window.usar.getState().mudar((p) => {

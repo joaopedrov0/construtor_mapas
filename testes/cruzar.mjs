@@ -195,7 +195,7 @@ try {
     ) < 0.1,
   );
   ok('cada ponta pode ter a sua altura');
-  await p.goto('http://localhost:5180/');
+  await p.goto('http://localhost:5180/construcao.html');
   await p.waitForFunction(() => window.usar && !usar.getState().carregando, null, {
     timeout: 30000,
   });

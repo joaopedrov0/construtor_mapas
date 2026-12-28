@@ -64,7 +64,10 @@ const monta = (f, a) => est(`(${f})(window.usar.getState(), ${JSON.stringify(a ?
         }
     }, z);
 try {
-  await p.goto('http://localhost:5180', { waitUntil: 'networkidle', timeout: 25000 });
+  await p.goto('http://localhost:5180/construcao.html', {
+    waitUntil: 'networkidle',
+    timeout: 25000,
+  });
   await ir('Novo');
   await p.keyboard.press('r');
   await puxa('planta', [1.5, 1.5], [6.5, 5.5]);
