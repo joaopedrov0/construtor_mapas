@@ -94,6 +94,7 @@ try {
         assert.ok(d < 0.002, `${M}: ${d}`);
         assert.deepEqual(erros, []);
         ok(`${M}: menos pontos em movimento, imagem inteira ao parar`);
+        await engasgo(p, M);
         if (M === 'motorMundo') await tinta(p);
         await p.close();
       }
@@ -161,4 +162,35 @@ async function tinta(p) {
   assert.ok(r.caixas);
   assert.equal(r.longe, 1);
   ok('arrastar o mundo só desloca símbolos e nomes, e o clique acompanha');
+}
+/** Um engasgo passageiro pode baixar a resolução uma vez, mas não em todo movimento dali em diante. */
+async function engasgo(p, M) {
+  const r = await p.evaluate(async (M) => {
+    const m = window[M],
+      r = M === 'motor' ? window.palco.ritmo : m.ritmo,
+      anda = async () => {
+        for (let i = 0; i < 20; i++) {
+          m.mover(i % 2 ? 2 : -2, 0);
+          await new Promise((f) => requestAnimationFrame(f));
+        }
+      };
+    r.fixo = null;
+    for (let i = 0; i < 10; i++) r.medidor.anotar(80);
+    const baixou = r.medidor.nivel;
+    await anda();
+    await new Promise((f) => setTimeout(f, 900));
+    const partes = [],
+      c = r.comecar.bind(r);
+    r.comecar = () => {
+      const e = c();
+      partes.push(e);
+      return e;
+    };
+    await anda();
+    await new Promise((f) => setTimeout(f, 400));
+    return { baixou, depois: r.medidor.nivel, menor: Math.min(...partes), quadros: partes.length };
+  }, M);
+  assert.ok(r.baixou > 0 && r.quadros > 5);
+  assert.deepEqual([r.depois, r.menor], [0, 1], M);
+  ok(`${M}: depois de um engasgo, a imagem volta a ficar inteira também em movimento`);
 }

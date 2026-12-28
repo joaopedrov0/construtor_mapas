@@ -10,26 +10,35 @@ describe('resolução em movimento', () => {
   it('uma placa rápida nunca perde resolução', () => {
     expect(varios(new Medidor(), 500, 9)).toBe(0);
   });
-  it('um engasgo isolado não conta', () => {
+  it('engasgos curtos, como ao abrir um mapa, não contam', () => {
     const m = new Medidor();
     for (let i = 0; i < 50; i++) {
-      varios(m, 3, 300);
+      varios(m, 9, 300);
       varios(m, 1, 9);
     }
     expect(m.nivel).toBe(0);
   });
-  it('uma placa lenta desce um nível de cada vez, até o último', () => {
+  it('uma placa lenta desce um nível de cada vez, até o último, e fica', () => {
     const m = new Medidor();
-    expect(varios(m, 4, 60)).toBe(1);
-    expect(varios(m, 4, 40)).toBe(2);
+    expect(varios(m, 10, 90)).toBe(1);
+    expect(varios(m, 10, 45)).toBe(2);
     expect(varios(m, 100, 40)).toBe(NIVEIS.length - 1);
+    m.anotar(90, 1); // parada, a imagem inteira também demora
+    expect(m.nivel).toBe(NIVEIS.length - 1);
   });
-  it('volta quando sobra tempo para o nível de cima, sem ficar oscilando', () => {
+  it('um quadro inteiro rápido, ao parar, encerra a perda de resolução', () => {
     const m = new Medidor();
-    varios(m, 4, 60);
-    // 12 ms a 70% dariam uns 24 ms inteiros: fica onde está
-    expect(varios(m, 100, 12)).toBe(1);
-    expect(varios(m, 20, 6)).toBe(0);
+    varios(m, 10, 60);
+    expect(m.nivel).toBe(1);
+    m.anotar(6, 1);
+    expect(m.nivel).toBe(0);
+  });
+  it('sem parar, volta quando sobra tempo para o nível de cima, sem ficar oscilando', () => {
+    const m = new Medidor();
+    varios(m, 10, 60);
+    // 14 ms a 70% dariam uns 29 ms inteiros: fica onde está
+    expect(varios(m, 100, 14)).toBe(1);
+    expect(varios(m, 15, 6)).toBe(0);
   });
 });
 describe('malha do chão', () => {
