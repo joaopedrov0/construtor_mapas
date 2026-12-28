@@ -41,6 +41,7 @@ import {
 import { estiloDe } from './estilos';
 import { materialPintado, pintado } from './pintura';
 import { Acabamento, baseGrama, Mantos, temAcabamento, temGrama } from './efeitos';
+import { Ritmo } from './ritmo';
 import { ehPonte, montarPonte } from './pontes';
 import { parte } from './casas';
 import {
@@ -173,6 +174,9 @@ export class Palco {
   borda = BORDA();
   private corais: THREE.BufferGeometry[] | null = null;
   quadros = 0;
+  readonly ritmo: Ritmo;
+  /** parte da resolução em uso */ private parte = 1;
+  private tam = [1, 1] as [number, number];
   /** chamado depois de cada quadro */ aoDesenhar = () => {};
   constructor(
     public canvas: HTMLCanvasElement,
@@ -184,6 +188,9 @@ export class Palco {
     this.r.shadowMap.type = THREE.PCFShadowMap;
     this.r.shadowMap.autoUpdate = false;
     this.r.setClearColor(0x1d2024);
+    this.ritmo = new Ritmo(this.r.getContext() as WebGL2RenderingContext, () => {
+      this.todos();
+    });
   }
   /** Alga e coral de um metro de altura. */
   coral(alto: boolean) {
@@ -218,9 +225,11 @@ export class Palco {
           this.antesT = t;
           for (const m of this.motores) if (m.vivo) m.sujo = true;
         }
+        this.escalar(this.ritmo.comecar());
         for (const m of this.motores) if (m.sujo) m.quadro();
         this.quadros++;
         this.aoDesenhar();
+        this.ritmo.terminar();
         if (vivo) this.pedir();
       });
   }
@@ -229,9 +238,20 @@ export class Palco {
     this.pedir();
   }
   redimensionar(w: number, h: number) {
-    this.r.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.r.setSize(w, h, false);
+    this.tam = [w, h];
+    this.medir();
     this.todos();
+  }
+  private medir() {
+    this.r.setPixelRatio(Math.min(devicePixelRatio, 2) * this.parte);
+    this.r.setSize(...this.tam, false);
+  }
+  /** Mudar a resolução apaga a tela: todas as vistas precisam ser refeitas. */
+  private escalar(parte: number) {
+    if (parte === this.parte) return;
+    this.parte = parte;
+    this.medir();
+    for (const m of this.motores) m.sujo = true;
   }
   /** O catálogo mudou: refaz sombras e geometrias guardadas. */
   recatalogar() {
@@ -241,6 +261,7 @@ export class Palco {
   }
   descartar() {
     cancelAnimationFrame(this.pedido);
+    this.ritmo.descartar();
     for (const m of [...this.motores]) m.descartar();
     for (const l of this.geos.values()) for (const [, g] of l) g.dispose();
     this.morros?.g.dispose();

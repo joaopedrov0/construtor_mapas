@@ -41,10 +41,10 @@ float dg = dot(tg, vec3(.333))/.075, dr = dot(tr1, vec3(.333))/.19*.55+dot(tr2, 
 vec3 cor = mix(C(90.,104.,60.), C(122.,122.,76.), smoothstep(.15,.85,g1)); cor = mix(cor, C(72.,88.,50.), smoothstep(.3,.95,g2)*.55);
 if(uOnde > 1.5) cor = mix(C(176.,164.,128.), C(58.,92.,70.), smoothstep(.35,.75,g1*.5+g2*.5))*(.8+.35*g3);
 cor = tom(mix(cor, C(164.,142.,90.), W(ca.a)*(.8+.2*g3)), uTom[0], .2);
-vec2 lote = u*1.5+vec2(fb(u*.7), fb(u*.7+4.))*.5, li = floor(lote), lf = fract(lote); float lh = h21(li), rl = lh > .5 ? lf.x : lf.y; vec3 campo = lh < .3 ? C(178.,158.,96.) : lh < .55 ? C(116.,128.,68.) : lh < .8 ? C(140.,116.,80.) : C(92.,112.,60.); campo *= .9+.18*sin(rl*52.); campo = tom(campo, uTom[5], .3); campo = mix(uTom[5].a > .5 ? uTom[5].rgb*.45 : C(84.,96.,48.), campo, smoothstep(.0,.05,min(min(lf.x,1.-lf.x),min(lf.y,1.-lf.y)))); cor = mix(cor, campo, W(cb.g));
-float wp = W(ca.b); float poca = smoothstep(.52,.6,fb(u*2.6+20.))*wp; cor = mix(cor, tom(mix(C(84.,90.,54.), C(62.,72.,46.), g3), uTom[0], .2), wp);
+float wl = W(cb.g); if(wl > 0.){ vec2 lote = u*1.5+vec2(fb(u*.7), fb(u*.7+4.))*.5, li = floor(lote), lf = fract(lote); float lh = h21(li), rl = lh > .5 ? lf.x : lf.y; vec3 campo = lh < .3 ? C(178.,158.,96.) : lh < .55 ? C(116.,128.,68.) : lh < .8 ? C(140.,116.,80.) : C(92.,112.,60.); campo *= .9+.18*sin(rl*52.); campo = tom(campo, uTom[5], .3); campo = mix(uTom[5].a > .5 ? uTom[5].rgb*.45 : C(84.,96.,48.), campo, smoothstep(.0,.05,min(min(lf.x,1.-lf.x),min(lf.y,1.-lf.y)))); cor = mix(cor, campo, wl); }
+float wp = W(ca.b); float poca = 0.; if(wp > 0.) poca = smoothstep(.52,.6,fb(u*2.6+20.))*wp; cor = mix(cor, tom(mix(C(84.,90.,54.), C(62.,72.,46.), g3), uTom[0], .2), wp);
 cor *= mix(1., .55+.45*dg, .6);
-float duna = sin((u.x*.7+u.y)*7.+fb(u*.8)*9.); vec3 areia = mix(C(214.,184.,130.), C(196.,158.,104.), g1)*(1.+duna*.05)*(.75+.25*da); areia = tom(areia, uTom[6], .33); float wd = W(ca.r); cor = mix(cor, areia, wd);
+float wd = W(ca.r); if(wd > 0.){ float duna = sin((u.x*.7+u.y)*7.+fb(u*.8)*9.); vec3 areia = mix(C(214.,184.,130.), C(196.,158.,104.), g1)*(1.+duna*.05)*(.75+.25*da); areia = tom(areia, uTom[6], .33); cor = mix(cor, areia, wd); }
 cor = mix(cor, (uTom[1].a > .5 ? uTom[1].rgb*.6 : C(56.,70.,34.))*(.7+.5*g3), W(cb.a)*.85);
 vec3 rocha = mix(C(132.,122.,108.), C(104.,98.,92.), g1)*(.35+.65*dr); rocha = mix(rocha, rocha*vec3(1.22,.98,.78), wd); rocha = tom(rocha, uTom[2], .3);
 float alto = smoothstep(1300., 2100., vH+(g2-.5)*900.), wr = max(W(cb.r), max(alto, smoothstep(.10, .26, iny+(g3-.5)*.12))); cor = mix(cor, rocha, wr);
@@ -55,13 +55,13 @@ if(uNeva > 0.){ float nv = smoothstep(.75, .25, g2*.7+g3*.3-uNeva*.45+.12)*uNeva
 float aspero = mix(.95, .8, ws), lago = smoothstep(.42,.5, cb.b+(g2-.5)*.06), rio = smoothstep(.42,.58, tr.r), agua = max(max(lago, rio), poca*.8); if(uOnde > 1.5) agua *= .25+.75*uBrilho; /* debaixo da água, rios e lagos viram só sulcos mais escuros */
 cor = mix(cor, cor*.55, smoothstep(.08,.4,tr.r)*(1.-rio)*.8);
 vec3 via = tom(C(196.,170.,124.), uTom[3], .3); cor = mix(cor, via*(.85+.25*g3), smoothstep(.3,.7,tr.g)*(1.-rio)); cor = mix(cor, via*1.3, smoothstep(.45,.7,tr.b)*(1.-agua)*step(0.,vH)*.85);
-float crosta = smoothstep(.4,.68, fb(u*2.2))*(.6+.4*vn(u*17.))*uBrilho; cor = mix(cor, tom(mix(C(66.,112.,122.), C(34.,78.,100.), lago*(.6+.3*g1)+rio*(1.-lago)*.3), uTom[4], .11)*(1.-crosta*.6), agua); aspero = mix(aspero, mix(.55, .25, lago), agua);
+float crosta = 0.; if(uBrilho > 0.) crosta = smoothstep(.4,.68, fb(u*2.2))*(.6+.4*vn(u*17.))*uBrilho; cor = mix(cor, tom(mix(C(66.,112.,122.), C(34.,78.,100.), lago*(.6+.3*g1)+rio*(1.-lago)*.3), uTom[4], .11)*(1.-crosta*.6), agua); aspero = mix(aspero, mix(.55, .25, lago), agua);
 cor = mix(cor, via*.8, rio*smoothstep(.3,.7,tr.g));
 float perto = max(smoothstep(.02,.42,cb.b), max(smoothstep(.02,.4,tr.r), (1.-smoothstep(0.,30.,vH))*.6)); vec3 brilho = uTom[4].rgb*uBrilho*(agua*(.85-crosta*.7)*(1.-smoothstep(.3,.7,tr.g)*rio)+perto*(1.-agua)*.22);
 cor *= banho(p); cor = marcas(cor, p);`;
 export const COR_MAR = /* glsl */ `
 naIlha(vP); vec2 p = vP, u = p*60./uLado; float fundo = -alturaEm(p), on = fb(u*1.3), raso = exp(-max(fundo,0.)/70.); if(fundo < -40.) discard;
-vec3 cor = mix(C(22.,58.,86.), C(38.,92.,112.), exp(-max(fundo,0.)/260.)); cor = mix(cor, C(92.,160.,156.), raso); cor *= .92+.16*on; cor = tom(cor, uTom[4], .11); float crosta = smoothstep(.4,.68, fb(u*1.6))*(.6+.4*vn(u*13.))*uBrilho; cor *= 1.-crosta*.6; vec3 brilho = uTom[4].rgb*uBrilho*(.85-crosta*.7);
+vec3 cor = mix(C(22.,58.,86.), C(38.,92.,112.), exp(-max(fundo,0.)/260.)); cor = mix(cor, C(92.,160.,156.), raso); cor *= .92+.16*on; cor = tom(cor, uTom[4], .11); float crosta = 0.; if(uBrilho > 0.) crosta = smoothstep(.4,.68, fb(u*1.6))*(.6+.4*vn(u*13.))*uBrilho; cor *= 1.-crosta*.6; vec3 brilho = uTom[4].rgb*uBrilho*(.85-crosta*.7);
 float esp = smoothstep(22., 4., fundo+(vn(u*9.)-.5)*22.)*smoothstep(-2., 2., fundo)*(1.-uBrilho); cor = mix(cor, vec3(.86,.92,.92), esp*.75);
 float rota = smoothstep(.45,.7, texture2D(uTracos, vec2(p.x, uLado-p.y)/uLado).b); cor = mix(cor, vec3(.92), rota*.85);
 float veu = max(max(smoothstep(0., 45., fundo)*.96, esp*.8), rota); cor *= nublado(p); cor = marcas(cor, p);`;

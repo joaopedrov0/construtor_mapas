@@ -11,7 +11,7 @@ import {
   type FiltroCor,
   type Projeto,
 } from './modelo';
-import { comLuz, comSolta, comTempo, SOLTA } from './texturas';
+import { comLuz, comSolta, comTempo, ESCALA, SOLTA } from './texturas';
 
 export const FILTROS: [FiltroCor, string][] = [
   ['quente', 'Quente'],
@@ -155,7 +155,7 @@ export function mascaraDe(p: Projeto, andares: Andar[], cobertos = andares): Mas
 
 // ---- camadas sobre o terreno
 const NEVOA = 7,
-  GRAMA = 12,
+  /** alturas em que cada folha é procurada; na de cima nenhuma chega */ GRAMA = 12,
   DECLARA =
     'uniform sampler2D uOnde; uniform vec4 uOndeArea; uniform float uCamada; uniform float uQuanto; vec4 longe() { return texture2D(uOnde, (vLuzP.xz - uOndeArea.xy) / uOndeArea.zw); }\n';
 const GOTAS = 9000;
@@ -175,6 +175,49 @@ function gotas() {
   g.setAttribute('gota', new THREE.InstancedBufferAttribute(d, 4));
   return g;
 }
+const TOPO = String(GRAMA - 1);
+/** Procura a folha: `gP` é o ponto dela no mundo, `gD` a distância até a malha e `gT` a altura, de 0 a 1. */
+const FOLHA = /* glsl */ `
+        vec3 gn = normalize(vLuzN), gv = isOrthographic ? vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(cameraPosition - vLuzP);
+        float gp = max(length(dFdx(vLuzP.xz)), length(dFdy(vLuzP.xz))), gc = .085 * exp2(max(0., ceil(log2(gp * 2.2 / .085)))); // de longe, folhas maiores, para não cintilar
+        vec3 gk = gv * gn.y / max(dot(gn, gv), .05) * uAltura; float plano = 1. - smoothstep(.16, .26, 1. - gn.y); vec2 gs = vec2(0.); bool folha = false;
+        if (plano > 0.) for (int i = ${TOPO}; i > 0; i--) {
+          gT = float(i) / ${String(GRAMA)}.; gD = gk * (gT - ${TOPO}. / ${String(GRAMA)}.); gP = vLuzP + gD;
+          vec2 gb = mat2(.8, .6, -.6, .8) * gP.xz / gc; gb += sin(gb.yx * vec2(.83, .71) + 2. * sin(gb.x * .37)) * .55; gb += gT * gT * vec2(.5, .3);
+          vec2 gi = floor(gb); gs = sorte(gi); float gh = .4 + .6 * gs.x; if (gT > gh) continue;
+          float gr = length(fract(gb) - .5 - (sorte(gi + 77.) - .5) * .72); if (gr > .5 * (1. - gT / gh) + .1) continue;
+          vec2 gl = longe(gP.xz).rg * ${String(ALCANCE)}.; gh *= smoothstep(.16, .5, gl.x) * smoothstep(.02, .4, gl.y) * plano; if (gT > gh) continue;
+          gh *= mix(.5, 1., smoothstep(.25, .7, onda(gP.xz / 1.9) * .6 + onda(gP.xz / .7 + 5.) * .4));
+          if (gT <= gh && gr <= .5 * (1. - gT / gh) + .1) { folha = true; break; }
+        }
+        if (!folha) discard;
+        vec4 gz = projectionMatrix * viewMatrix * vec4(gP, 1.); gl_FragDepth = gz.z / gz.w * .5 + .5;`;
+/** Leva para a folha achada tudo o que o material do chão calcula na malha: textura, luz e sombra. */
+const comFolhas = (f: string) =>
+  f
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin)
+    .replaceAll(
+      'vDirectionalShadowCoord[ i ]',
+      '(vDirectionalShadowCoord[ i ] + directionalShadowMatrix[ i ] * vec4(gD, 0.))',
+    )
+    .replace(/(map, vMapUv)(?=[,)])/, `$1 + vec2(gD.x, -gD.z) / ${ESCALA.toFixed(1)}`)
+    .replaceAll('vLuzP', 'gP')
+    .replace('varying vec3 gP;', 'varying vec3 vLuzP; vec3 gP, gD; float gT;')
+    .replace(
+      'void main() {',
+      `uniform sampler2D uOnde; uniform vec4 uOndeArea; uniform float uQuanto, uAltura, uGrade, uChuva; uniform mat4 projectionMatrix;
+#if NUM_DIR_LIGHT_SHADOWS > 0
+uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+#endif
+vec4 longe(vec2 p) { return texture2D(uOnde, (p - uOndeArea.xy) / uOndeArea.zw); }
+void main() {`,
+    )
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + FOLHA)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+diffuseColor.rgb *= mix(.62, 1.55, gT) * (.85 + .3 * gs.y) * (1. - .3 * uChuva); if (uGrade > 0.) { vec2 gq = abs(fract(gP.xz / 1.5 + .5) - .5) * 1.5 / gp; if (min(gq.x, gq.y) < .6) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), .3); }`,
+    );
 /** Folhas e bruma de uma vista: usam a mesma malha do terreno, então acompanham o relevo. */
 export class Mantos {
   grupo = new THREE.Group();
@@ -182,9 +225,10 @@ export class Mantos {
   private uOndeArea = { value: new THREE.Vector4(0, 0, 1, 1) };
   private feito: unknown[] = [];
   private nevoa: THREE.Mesh[] = [];
-  private grama = new Map<string, THREE.Mesh[]>();
+  private grama = new Map<string, THREE.Mesh>();
   private uNevoa = { value: 0 };
   private uGrama = { value: 0 };
+  private uAltura = { value: 0 };
   private uChuva = { value: 0 };
   private poca: THREE.Mesh | null = null;
   private riscos: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -262,19 +306,16 @@ export class Mantos {
     }
     if (g) {
       this.uGrama.value = g;
-      let l = this.grama.get(chave);
-      if (!l)
-        this.grama.set(
-          chave,
-          (l = Array.from({ length: GRAMA }, (_, i) => {
-            const m = new THREE.Mesh(chao.geometry, this.folhas(base!, (i + 1) / GRAMA));
-            m.receiveShadow = true;
-            m.renderOrder = -900 - i; /* de cima para baixo: o que fica tapado não é pintado */
-            m.name = 'grama';
-            return m;
-          })),
-        );
-      poe(l, 0.08 + g * 0.5);
+      this.uAltura.value = 0.08 + g * 0.5;
+      let m = this.grama.get(chave);
+      if (!m) {
+        m = new THREE.Mesh(chao.geometry, this.folhas(base!));
+        m.receiveShadow = true;
+        m.renderOrder = -900;
+        m.name = 'grama';
+        this.grama.set(chave, m);
+      }
+      poe([m], (this.uAltura.value * (GRAMA - 1)) / GRAMA);
     }
     if (n) {
       this.uNevoa.value = n;
@@ -392,35 +433,22 @@ void main() {`,
     m.customProgramCacheKey = () => 'bruma';
     return comTempo(m, 'agua');
   }
-  /** Cada camada recorta as folhas um pouco mais finas que a de baixo. */
-  private folhas(base: THREE.MeshLambertMaterial, t: number) {
-    const m = base.clone();
-    m.onBeforeCompile = base.onBeforeCompile;
-    const antes = m.onBeforeCompile,
+  /** Uma passada só: do topo da grama para baixo, cada ponto da tela procura a primeira folha no caminho do olhar. */
+  private folhas(base: THREE.MeshLambertMaterial) {
+    const m = base.clone(),
+      antes = base.onBeforeCompile,
       chave = base.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => {
       antes.call(m, s, r);
       Object.assign(s.uniforms, {
         uOnde: this.uOnde,
         uOndeArea: this.uOndeArea,
-        uCamada: { value: t },
         uQuanto: this.uGrama,
+        uAltura: this.uAltura,
         uGrade: this.uGrade,
         uChuva: this.uChuva,
       });
-      s.fragmentShader = s.fragmentShader
-        .replace('void main() {', DECLARA + 'uniform float uGrade, uChuva;\nvoid main() {')
-        .replace(
-          '#include <clipping_planes_fragment>',
-          `#include <clipping_planes_fragment>
-        vec2 gl = longe().rg * ${ALCANCE}.; float gp = max(length(dFdx(vLuzP.xz)), length(dFdy(vLuzP.xz))), gc = .085 * exp2(max(0., ceil(log2(gp * 2.2 / .085)))); // de longe, folhas maiores, para não cintilar
-        float gm = smoothstep(.16, .5, gl.x) * smoothstep(.02, .4, gl.y) * (1. - smoothstep(.16, .26, 1. - normalize(vLuzN).y)) * mix(.5, 1., smoothstep(.25, .7, onda(vLuzP.xz / 1.9) * .6 + onda(vLuzP.xz / .7 + 5.) * .4));
-        vec2 gb = mat2(.8, .6, -.6, .8) * vLuzP.xz / gc; gb += sin(gb.yx * vec2(.83, .71) + 2. * sin(gb.x * .37)) * .55; vec2 gv = gb + uCamada * uCamada * vec2(.5, .3), gi = floor(gv), gs = sorte(gi), gt = sorte(gi + 77.); float gh = gm * (.4 + .6 * gs.x); if (uCamada > gh || length(fract(gv) - .5 - (gt - .5) * .72) > .5 * (1. - uCamada / gh) + .1) discard;`,
-        )
-        .replace(
-          '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb *= mix(.62, 1.55, uCamada) * (.85 + .3 * gs.y) * (1. - .3 * uChuva); if (uGrade > 0.) { vec2 gq = abs(fract(vLuzP.xz / 1.5 + .5) - .5) * 1.5 / gp; if (min(gq.x, gq.y) < .6) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), .3); }',
-        );
+      s.fragmentShader = comFolhas(s.fragmentShader);
     };
     m.customProgramCacheKey = () => chave + 'folhas';
     return m;
@@ -430,7 +458,7 @@ void main() {`,
     this.uOnde.value?.dispose();
     for (const m of [
       ...this.nevoa,
-      ...[...this.grama.values()].flat(),
+      ...this.grama.values(),
       ...(this.poca ? [this.poca] : []),
       ...(this.riscos ? [this.riscos] : []),
     ])

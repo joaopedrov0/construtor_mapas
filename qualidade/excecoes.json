@@ -412,11 +412,8 @@
     "@typescript-eslint/no-unused-expressions": {
       "count": 1
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "@typescript-eslint/unbound-method": {
-      "count": 4
+      "count": 3
     },
     "complexity": {
       "count": 1

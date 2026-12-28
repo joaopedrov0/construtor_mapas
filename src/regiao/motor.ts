@@ -145,22 +145,7 @@ export class Motor extends Maquete<Extras> {
     });
     this.lugar = new Lugar({ ...this.vida.u, uLado: this.u.uLado });
     // terreno: grade unitária, esticada e levantada no shader
-    const g = new THREE.BufferGeometry(),
-      v = new Float32Array(N * N * 3),
-      ix = new Uint32Array((N - 1) * (N - 1) * 6);
-    for (let j = 0, k = 0; j < N; j++)
-      for (let i = 0; i < N; i++, k += 3) {
-        v[k] = i / (N - 1);
-        v[k + 2] = j / (N - 1);
-      }
-    for (let j = 0, k = 0; j < N - 1; j++)
-      for (let i = 0; i < N - 1; i++) {
-        const o = j * N + i;
-        ix.set([o, o + N, o + 1, o + 1, o + N, o + N + 1], k);
-        k += 6;
-      }
-    g.setAttribute('position', new THREE.BufferAttribute(v, 3));
-    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const { g } = this.malha;
     const mt = new THREE.MeshStandardMaterial(),
       mm = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.3, metalness: 0 }),
       md = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });

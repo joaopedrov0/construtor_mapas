@@ -5,6 +5,8 @@ import { ALTU, ENFEITE, LARG, TEXTO, type Linha, type Marco, type Mundo } from '
 import { distancias, H, SH, SW, W, type Papel } from './papel';
 import { quadro, pedaco } from './recorte';
 import { doGlobo, noGlobo } from './globo';
+import { Ritmo } from '../ritmo';
+import { Tinta, type Caixa } from './tinta';
 import { desenhar as desenho, TAM, TONS, tonsDo, VARIA, type Nome, type Tons } from './simbolos';
 const VERT = `#version 300 es
 void main(){ vec2 p = vec2(gl_VertexID%2, gl_VertexID/2)*4.-1.; gl_Position = vec4(p, 0., 1.); }`,
@@ -75,6 +77,7 @@ export class Motor {
   private m: Mundo | null = null;
   tons: Tons = TONS.pergaminho;
   private gl: WebGL2RenderingContext;
+  readonly ritmo: Ritmo;
   private prog: WebGLProgram;
   private tex: Record<string, WebGLTexture> = {};
   private pedido = 0;
@@ -83,7 +86,10 @@ export class Motor {
   private ultimo = 0;
   private espera = 0;
   private linhas = new Map<Linha, Ponto[]>();
-  private caixas: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
+  private caixas: Caixa[] = [];
+  private tinta = new Tinta(() => {
+    this.pedir();
+  });
   constructor(
     private tela: HTMLCanvasElement,
     private cima: HTMLCanvasElement,
@@ -91,6 +97,9 @@ export class Motor {
   ) {
     const gl = (this.gl = tela.getContext('webgl2', { antialias: false, alpha: false })!);
     if (!gl) throw new Error('Este navegador não tem WebGL 2, necessário para desenhar o mapa.');
+    this.ritmo = new Ritmo(gl, () => {
+      this.pedir();
+    });
     const pr = (this.prog = gl.createProgram());
     for (const [t, c] of [
       [gl.VERTEX_SHADER, VERT],
@@ -126,6 +135,8 @@ export class Motor {
   descartar() {
     cancelAnimationFrame(this.pedido);
     clearTimeout(this.espera);
+    this.tinta.descartar();
+    this.ritmo.descartar();
     Object.values(this.tex).forEach((t) => this.gl.deleteTexture(t));
     this.gl.deleteProgram(this.prog);
   }
@@ -474,7 +485,22 @@ export class Motor {
   }
   desenhar() {
     if (!this.m) return;
-    const k = this.tela.width / this.larg,
+    this.escalar(this.ritmo.comecar());
+    this.compor();
+    this.quadros++;
+    this.aoDesenhar?.();
+    this.ritmo.terminar();
+  }
+  /** Só o papel perde resolução em placas fracas; símbolos e nomes ficam sempre inteiros. */
+  private escalar(parte: number) {
+    const w = Math.round(this.cima.width * parte),
+      h = Math.round(this.cima.height * parte);
+    if (this.tela.width !== w) this.tela.width = w;
+    if (this.tela.height !== h) this.tela.height = h;
+  }
+  private compor() {
+    const k = this.cima.width / this.larg,
+      kt = this.tela.width / this.larg,
       { v } = this;
     if (this.globo) {
       const R = this.raio(),
@@ -483,7 +509,7 @@ export class Motor {
       this.base(
         -o.x / R,
         -o.y / R,
-        1 / R / k,
+        1 / R / kt,
         this.tela.width,
         this.tela.height,
         Math.max(0.55, Math.min(1, 350 / R)),
@@ -492,14 +518,12 @@ export class Motor {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, this.cima.width, this.cima.height);
       this.penaGlobo(c, o.x * k, o.y * k, R * k, true);
-      this.quadros++;
-      this.aoDesenhar?.();
       return;
     }
     this.base(
       v.x,
       v.y,
-      1 / v.z / k,
+      1 / v.z / kt,
       this.tela.width,
       this.tela.height,
       Math.max(0.55, Math.min(1, 1.1 / v.z)),
@@ -508,16 +532,15 @@ export class Motor {
     const c = this.cima.getContext('2d')!;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.cima.width, this.cima.height);
+    const { nomes, regioes } = this.extras;
+    this.caixas = this.tinta.passar(
+      c,
+      { ...v, larg: this.larg, altu: this.altu, k },
+      [this.m, this.simbolos, this.tons, nomes, regioes],
+      (c, z, area) => this.pena(c, z, { nomes, regioes }, area),
+    );
     c.setTransform(k * v.z, 0, 0, k * v.z, -v.x * v.z * k, -v.y * v.z * k);
-    this.caixas = this.pena(c, v.z, this.extras, {
-      x0: v.x,
-      y0: v.y,
-      x1: v.x + this.larg / v.z,
-      y1: v.y + this.altu / v.z,
-    });
     this.marcar(c, v.z);
-    this.quadros++;
-    this.aoDesenhar?.();
   }
   /** Tudo o que é desenhado à pena, já em unidades do papel. Devolve onde ficou cada nome, em pixels da tela. */
   private pena(

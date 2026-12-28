@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import type { Ponto } from '../regiao/modelo';
 import { POS_F, POS_V } from '../regiao/sombreado';
+import { Ritmo } from '../ritmo';
 import type { Cenario } from '../vida';
+import { Malha } from './malha';
 
 export const FOV = 32;
 const RAD = Math.PI / 180,
@@ -132,6 +134,10 @@ export abstract class Maquete<E extends ExtrasComuns> {
   protected persp = new THREE.PerspectiveCamera(FOV, 1, 1, 500);
   protected orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 500);
   protected alvo = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  /** menor e sem suavização, para placas fracas em movimento */ private leve: THREE.WebGLRenderTarget | null =
+    null;
+  readonly ritmo: Ritmo;
+  protected malha = new Malha();
   protected pos = novoAcabamento();
   protected caixas: Caixa[] = [];
   protected pedido = 0;
@@ -150,6 +156,9 @@ export abstract class Maquete<E extends ExtrasComuns> {
   ) {
     this.r = novaTela(tela);
     this.quadro.frustumCulled = false;
+    this.ritmo = new Ritmo(this.r.getContext() as WebGL2RenderingContext, () => {
+      this.pedir();
+    });
   }
   // ---- o que cada editor sabe
   abstract vida: Cenario;
@@ -176,6 +185,9 @@ export abstract class Maquete<E extends ExtrasComuns> {
     cancelAnimationFrame(this.pedido);
     this.r.dispose();
     this.alvo.dispose();
+    this.leve?.dispose();
+    this.ritmo.descartar();
+    this.malha.g.dispose();
   }
   medir(w: number, h: number) {
     if (!w || !h) return;
@@ -359,12 +371,24 @@ export abstract class Maquete<E extends ExtrasComuns> {
       e = this.cima.width / this.larg;
     this.ajustar(this.extras, this.altu);
     this.olhar(this.larg, this.altu);
-    this.pintar(k, this.alvo, null, [0, 0, 1, 1]);
+    this.detalhar(this.porPixel());
+    this.pintar(k, this.alvoDe(this.ritmo.comecar()), null, [0, 0, 1, 1]);
+    this.ritmo.terminar();
     c.setTransform(e, 0, 0, e, 0, 0);
     c.clearRect(0, 0, this.larg, this.altu);
     this.caixas = this.escrever(c, k, this.larg, this.altu, 1, this.extras);
     this.quadros++;
     this.aoDesenhar?.();
+  }
+  /** Troca a malha do chão conforme o tamanho dela na tela. */
+  private detalhar(porPixel: number) {
+    if (this.malha.ajustar(this.chao.lado / porPixel)) this.r.shadowMap.needsUpdate = true;
+  }
+  private alvoDe(parte: number) {
+    if (parte === 1) return this.alvo;
+    this.leve ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    this.leve.setSize(Math.ceil(this.alvo.width * parte), Math.ceil(this.alvo.height * parte));
+    return this.leve;
   }
   /** Imagem pronta. `inteiro`: o mapa todo visto de cima, sem margem; senão, a vista da tela. */
   fotografar(w: number, inteiro: boolean, extras: E): HTMLCanvasElement {
@@ -384,6 +408,7 @@ export abstract class Maquete<E extends ExtrasComuns> {
     try {
       this.ajustar(e, h);
       this.olhar(w, h, Math.max(1, grossura), true);
+      this.detalhar(0);
       this.engrossar(Math.max(1, grossura * 0.8));
       this.ladrilhar(c, w, h, Math.max(1, grossura));
       this.escrever(c, this.camera(w, h), w, h, Math.max(1.001, grossura), e);
