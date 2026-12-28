@@ -1,0 +1,13 @@
+{
+  "name": "construtor-mapas-aplicativo",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "montar": "tauri build",
+    "testar": "node testar.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

@@ -6,3 +6,6 @@ mapas
 testes/dados
 testes/saida
 qualidade/excecoes.json
+aplicativo/site
+aplicativo/src-tauri/target
+aplicativo/src-tauri/gen

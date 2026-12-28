@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
+    "build:aplicativo": "tsc --noEmit && vite build --mode aplicativo --outDir aplicativo/site --emptyOutDir",
     "tipos": "tsc --noEmit",
     "teste": "vitest run",
     "formatar": "node qualidade/node_modules/prettier/bin/prettier.cjs --write .",

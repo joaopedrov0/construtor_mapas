@@ -63,6 +63,15 @@ npm run build
 
 O projeto fica salvo no navegador; "Salvar arquivo" gera um `.construcao.json` para guardar ou mover.
 
+## Aplicativo para Windows
+
+A pasta `aplicativo/` empacota o mesmo site em um programa instalável, com [Tauri](https://tauri.app). Ele funciona sem internet e guarda os mapas separado do navegador: para levar um mapa de um para o outro, use Salvar e Abrir. Precisa do Rust e das ferramentas de C++ do Visual Studio.
+
+    npm ci --prefix aplicativo
+    cd aplicativo
+    npm run montar   # gera o instalador em src-tauri/target/release/bundle/nsis
+    npm run testar   # abre o programa montado e confere os editores e a mesa
+
 ## Estilos
 
 Cada mapa é **Realista** ou **Estilizado**, e a lista mostra só as peças e os materiais desse estilo. "Converter" troca o que já está no mapa.

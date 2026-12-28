@@ -8,3 +8,8 @@ __pycache__
 # só neste computador: mapas pessoais e notas de trabalho
 mapas
 CLAUDE.md
+
+# aplicativo instalável: o que é gerado na montagem
+aplicativo/site
+aplicativo/src-tauri/target
+aplicativo/src-tauri/gen
