@@ -384,10 +384,10 @@ export const MAX_LUZ = 24,
     /** de que lado a luz vem: deslocamento até a chama, em metros, somado em xy; total em z */ uLuzLado:
       { value: null as THREE.Texture | null },
     uLuzN: { value: 0 },
-    /** névoa da mesa: o que se vê agora (r) e o que já foi visto (g); `Area` em metros, com w = 0 desligada; `Claro` é a luz do nunca visto e do já visto */ uNevoa:
+    /** névoa da mesa: o que se vê agora (r), o que já foi visto (g) e o que fica logo atrás de uma parede (b) e, para o que está abaixo do piso, os dois primeiros somados (a); `Area` em metros, com w = 0 desligada; `Claro` é a luz do nunca visto e do já visto, e a altura do piso do andar */ uNevoa:
       { value: null as THREE.Texture | null },
     uNevoaArea: { value: new THREE.Vector4() },
-    uNevoaClaro: { value: new THREE.Vector2() },
+    uNevoaClaro: { value: new THREE.Vector3() },
     /** área em metros, parte da textura (e de que casa é: as luzes de casas diferentes se somam) e faixa de altura de cada andar; `z` é em quantos metros, abaixo do piso, a luz some */ uLuzArea:
       { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector4(0, 0, 1, 1)) },
     uLuzParte: { value: Array.from({ length: MAX_LUZ }, () => new THREE.Vector3(0, 1, 0)) },
@@ -397,11 +397,11 @@ export const MAX_LUZ = 24,
     uTempo: { value: 0 },
     uRuido: { value: texturaDeRuido() },
   };
-const NEVOA = 'uniform sampler2D uNevoa; uniform vec4 uNevoaArea; uniform vec2 uNevoaClaro;',
+const NEVOA = 'uniform sampler2D uNevoa; uniform vec4 uNevoaArea; uniform vec3 uNevoaClaro;',
   ENEVOA =
-    'if (uNevoaArea.w > 0.) { vec2 nv = texture2D(uNevoa, (vLuzP.xz + normalize(vLuzN).xz * .12 - uNevoaArea.xy) / uNevoaArea.zw).rg; float nc = max(mix(uNevoaClaro.x, uNevoaClaro.y, nv.g), nv.r); gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))), gl_FragColor.rgb, .35 + .65 * nv.r) * nc; }';
-/** Só a névoa da mesa, para o que não recebe luz: chamas, vidros acesos e a grade. */
-export function comNevoa<T extends THREE.Material>(m: T): T {
+    'if (uNevoaArea.w > 0.) { vec4 nt = texture2D(uNevoa, (vLuzP.xz + normalize(vLuzN).xz * .12 - uNevoaArea.xy) / uNevoaArea.zw); vec2 nv = vLuzP.y < uNevoaClaro.z - .1 ? clamp(vec2(nt.a * 2. - 1., nt.a * 2.), 0., 1.) : nt.rg * (1. - smoothstep(.72, .84, nt.b)); float nc = max(mix(uNevoaClaro.x, uNevoaClaro.y, nv.g), nv.r); gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(.3, .59, .11))), gl_FragColor.rgb, .35 + .65 * nv.r) * nc; }';
+/** Só a névoa da mesa, para o que não recebe luz: chamas, vidros e a grade. Com `face`, lê o mapa à frente dela, como as paredes. */
+export function comNevoa<T extends THREE.Material>(m: T, face = false): T {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       uNevoa: luz.uNevoa,
@@ -409,18 +409,20 @@ export function comNevoa<T extends THREE.Material>(m: T): T {
       uNevoaClaro: luz.uNevoaClaro,
     });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLuzP;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLuzP; varying vec3 vLuzN;')
       .replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\nmat4 luzM = modelMatrix;\n#ifdef USE_INSTANCING\nluzM = modelMatrix * instanceMatrix;\n#endif\nvLuzP = (luzM * vec4(transformed, 1.)).xyz;',
+        '#include <project_vertex>\nmat4 luzM = modelMatrix;\n#ifdef USE_INSTANCING\nluzM = modelMatrix * instanceMatrix;\n#endif\nvLuzP = (luzM * vec4(transformed, 1.)).xyz; vLuzN = ' +
+          (face ? 'mat3(luzM) * normal;' : 'vec3(0., 1., 0.);'),
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLuzP; ' + NEVOA)
       .replace(
-        '#include <opaque_fragment>',
-        '#include <opaque_fragment>\n' + ENEVOA.replace('normalize(vLuzN).xz * .12', 'vec2(0.)'),
-      );
+        '#include <common>',
+        '#include <common>\nvarying vec3 vLuzP; varying vec3 vLuzN; ' + NEVOA,
+      )
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + ENEVOA);
   };
+  m.customProgramCacheKey = () => `nevoa${String(face)}`;
   return m;
 }
 /** Paredes leem o mapa um pouco à frente da face, para receber só a luz do lado delas. */
@@ -588,9 +590,13 @@ export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBa
   if (nome === 'vidro')
     m = comNevoa(
       new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.55 }),
+      true,
     );
   else if (nome === 'vidro:aceso')
-    m = comNevoa(new THREE.MeshBasicMaterial({ color: 0xffcf85, transparent: true, opacity: 0.9 }));
+    m = comNevoa(
+      new THREE.MeshBasicMaterial({ color: 0xffcf85, transparent: true, opacity: 0.9 }),
+      true,
+    );
   else if (nome === 'obj:fogo') m = comNevoa(new THREE.MeshBasicMaterial({ vertexColors: true }));
   else if (id) {
     const k = REAIS.get(id)!.tamanho;

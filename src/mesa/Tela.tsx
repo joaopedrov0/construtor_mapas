@@ -5,6 +5,7 @@ import { Motor, Palco } from '../motor';
 import { aoMudar, carregar } from '../pecas';
 import { aoCarregar, prontas } from '../texturas';
 import { QUADRADO as Q, type Ponto } from '../modelo';
+import { comodosEmJogo, nuncaVistos, pintarNevoa } from './comodos';
 import { Fichas } from './fichas';
 import {
   agora,
@@ -30,7 +31,6 @@ import {
   portaEm,
   portaFechadaEntre,
   pousar,
-  suavizar,
   superficie,
   visto,
   type Passo,
@@ -102,17 +102,15 @@ export function Tela() {
         m.nevoa = null;
         return m.desenhar();
       }
-      const v = k.visto[an],
-        n = c.w * c.h;
+      const n = c.w * c.h;
       if (!tex || tex.image.width !== c.w || tex.image.height !== c.h) {
         tex?.dispose();
-        tex = new THREE.DataTexture(new Uint8Array(n * 2), c.w, c.h, THREE.RGFormat);
+        tex = new THREE.DataTexture(new Uint8Array(n * 4), c.w, c.h);
         tex.minFilter = tex.magFilter = THREE.LinearFilter;
         tex.unpackAlignment = 1;
       }
       const d = tex.image.data as Uint8Array;
-      suavizar(vendo, c, d, 0);
-      suavizar(v, c, d, 1);
+      pintarNevoa(d, k, s.andar, vendo, c);
       tex.needsUpdate = true;
       m.nevoa = {
         mapa: tex,
@@ -184,11 +182,32 @@ export function Tela() {
         ),
       );
     };
-    let onde = -1;
+    let onde = -1,
+      salas: string[] = [],
+      ocultos: string[] = [];
+    const emJogo = () => {
+        const { mesa, andar } = S();
+        return mesa ? comodosEmJogo(mesa.p, andar, mesa.fichas, passeio?.passos) : [];
+      },
+      /** Só para os jogadores: o mestre vê todos os objetos. */
+      porVer = () => {
+        const { mesa, andar, nevoa, papel } = S(),
+          an = mesa?.p.andares[andar];
+        return an && nevoa && papel === 'jogadores'
+          ? nuncaVistos(an, mesa.visto[an.id], campo(mesa.p))
+          : [];
+      },
+      /** Só remonta a cena quando alguém troca de cômodo ou descobre um objeto. */
+      seguir = () => {
+        if (emJogo().join() !== salas.join() || porVer().join() !== ocultos.join()) ver(false);
+      };
     const marchar = () => {
       if (!passeio) return;
       const k = performance.now() - passeio.t0;
-      if (k >= passeio.dura) passeio = null;
+      if (k >= passeio.dura) {
+        passeio = null;
+        seguir();
+      }
       const n = passeio ? Math.round((k / passeio.dura) * (passeio.passos.length - 1)) : -1;
       if (n !== onde) {
         onde = n;
@@ -264,10 +283,14 @@ export function Tela() {
     const ver = (nova: boolean) => {
       const s = S();
       if (!s.mesa) return;
+      salas = emJogo();
+      ocultos = porVer();
       m.atualizar(s.mesa.p, {
         inclinada: s.inclinada,
         isolar: true,
         andar: Math.min(s.andar, s.mesa.p.andares.length - 1),
+        atual: salas,
+        ocultos,
       });
       if (nova) m.enquadrar();
       m.posicionarJa();
@@ -291,8 +314,6 @@ export function Tela() {
         if (!s.mesa) return;
         const outra = !a.mesa || a.mesa.p.andares[0].id !== s.mesa.p.andares[0].id,
           muda = s.mesa.p !== a.mesa?.p || s.andar !== a.andar || s.inclinada !== a.inclinada;
-        if (muda) ver(outra);
-        if (outra) void abrir();
         if (s.marcha && s.marcha !== a.marcha && s.marcha.n !== passo0) {
           passo0 = s.marcha.n;
           if (s.aviso?.startsWith('Não há caminho'))
@@ -308,6 +329,9 @@ export function Tela() {
             requestAnimationFrame(marchar);
           }
         }
+        if (muda) ver(outra);
+        else if (s.mesa !== a.mesa || s.nevoa !== a.nevoa || s.papel !== a.papel) seguir();
+        if (outra) void abrir();
         if (a.por && !s.por) limpa();
         if (muda || s.mesa !== a.mesa || s.nevoa !== a.nevoa || s.papel !== a.papel) {
           nevoa();

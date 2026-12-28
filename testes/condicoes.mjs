@@ -51,7 +51,7 @@ const vejo = () =>
       c = window.campoMesa(s.mesa.p);
     return (
       window.motorMesa.nevoa.mapa.image.data.reduce(
-        (n, v, i) => n + (i % 2 === 0 && v > 128 ? 1 : 0),
+        (n, v, i) => n + (i % 4 === 0 && v > 128 ? 1 : 0),
         0,
       ) /
       c.k /

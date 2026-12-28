@@ -83,6 +83,10 @@ import {
   tempo,
 } from './texturas';
 
+/** A parede esconde algo que precisa aparecer? `tras` é o cômodo que ela tapa, e `perto`, o do lado da câmera. */
+export const tapa = (tras?: string, perto?: string, atual: string[] = []) =>
+  !!tras && (atual.includes(tras) || !perto || !atual.includes(perto));
+
 export interface Vista {
   inclinada: boolean;
   isolar: boolean;
@@ -91,6 +95,8 @@ export interface Vista {
   /** metros entre os andares, na vista de interior */ afasta?: number;
   /** último andar mostrado nela */ ate?: number;
   /** contorno das escadas através dos pisos */ escadas?: boolean;
+  /** cômodos em jogo na mesa: as paredes do fundo deles ficam inteiras */ atual?: string[];
+  /** objetos que não aparecem, mas continuam iluminando */ ocultos?: string[];
 }
 const junta = (a: Ret | null, b: Ret | null): Ret | null => {
   if (!a || !b) return a ?? b;
@@ -537,7 +543,7 @@ export class Motor {
     const nv = this.nevoa;
     luz.uNevoa.value = nv?.mapa ?? null;
     luz.uNevoaArea.value.set(...(nv?.area ?? ([0, 0, 0, 0] as const)));
-    if (nv) luz.uNevoaClaro.value.set(...nv.claro);
+    if (nv) luz.uNevoaClaro.value.set(...nv.claro, base(this.p, this.v.andar));
     this.luzes.forEach(([a, b, c], i) => {
       luz.uLuzArea.value[i].set(...a);
       luz.uLuzParte.value[i].set(...b);
@@ -560,13 +566,13 @@ export class Motor {
     this.sombraVelha = false;
   }
   /** Sombra de contato dos objetos, com a silhueta real de cada um. Móveis usam uma folga maior, para a sombra aparecer sobre tapetes; nos pequenos ela é rente, para não cobrir pratos e papéis. */
-  private sombrasObjetos(an: Andar, y: number) {
+  private sombrasObjetos(an: Andar, y: number, sem = this.sem) {
     const P: number[] = [],
       U: number[] = [],
       I: number[] = [];
     for (const o of an.objetos) {
       const d = def(o);
-      if (!d || d.semSombra || this.sem.has(o.id)) continue;
+      if (!d || d.semSombra || sem.has(o.id)) continue;
       const m = mascara(o.tipo),
         h = this.apoio(an, o),
         sobe =
@@ -805,7 +811,7 @@ export class Motor {
     return (nx, nz, a, b) => {
       const frente = nx * cx + nz * cz;
       if (Math.abs(frente) < 0.05) return Infinity;
-      return (frente > 0 ? a : b) ? 0.35 : Infinity;
+      return tapa(frente > 0 ? a : b, frente > 0 ? b : a, v.atual) ? 0.35 : Infinity;
     };
   }
   /** Caminhos e rios, logo acima do terreno e por baixo do piso das construções. */
@@ -1157,8 +1163,8 @@ export class Motor {
       },
       estrutura = daEstrutura(p),
       objetos = dosObjetos(p),
-      rumo = v.inclinada && (v.isolar || v.interior) ? this.az : null;
-    /** Um andar do estoque. As paredes dependem do lado de onde se olha, e as janelas acesas, das luzes. */
+      rumo = v.inclinada && (v.isolar || v.interior) ? [this.az, ...(v.atual ?? [])].join() : null;
+    /** Um andar do estoque. As paredes dependem do lado de onde se olha e dos cômodos em jogo, e as janelas acesas, das luzes. */
     const andar = (i: number, o: Opcoes, f: (m: THREE.Mesh, k: string) => void, tudo = false) => {
       const nome = [
           i,
@@ -1265,19 +1271,20 @@ export class Motor {
         andar(i, o, pinta, !o.acesa);
         this.importadas(i, o, pinta);
       }
+      const semVer = v.ocultos?.length ? new Set([...sem, ...v.ocultos]) : sem;
       const aqui = {
         alturaParede: this.altura(v),
         luz: 1,
         telhado: false,
         corte: v.inclinada ? Infinity : CORTE,
-        sem,
+        sem: semVer,
         acesa: vidros(v.andar),
       };
       andar(v.andar, aqui, pinta);
       this.importadas(v.andar, aqui, pinta);
       this.conteudo.add(
         new THREE.Mesh(rodape(p, v.andar), this.sombraPe),
-        this.sombrasObjetos(p.andares[v.andar], base(p, v.andar)),
+        this.sombrasObjetos(p.andares[v.andar], base(p, v.andar), semVer),
       );
       // o que faz sombra no terreno é o prédio de verdade, inteiro, mesmo o que não aparece
       const ate = sombraOcultos ? total : v.andar + 1;
@@ -1301,7 +1308,7 @@ export class Motor {
         sem,
       );
     const daLuz: unknown[] = [...objetos, sol, ...sem, this.tochas].concat(
-      Object.entries(v as unknown as Record<string, unknown>).flat(),
+      Object.entries({ ...v, atual: 0, ocultos: 0 }).flat(),
     );
     if (!iguais(daLuz, this.luzDe)) this.refazLuz();
     this.luzDe = daLuz;

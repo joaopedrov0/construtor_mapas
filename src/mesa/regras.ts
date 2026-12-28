@@ -761,11 +761,11 @@ export const visto = (d: Uint8Array | undefined, c: Campo, m: Ponto) => {
     y = Math.floor((m.y - c.y) * c.k);
   return !!d && x >= 0 && y >= 0 && x < c.w && y < c.h && d[y * c.w + x] > 0;
 };
-/** Média com os vizinhos e contraste: tira o serrilhado da borda sem mudar ela de lugar. */
+/** Média com os vizinhos e contraste: tira o serrilhado da borda sem mudar ela de lugar. São quatro canais por casa. */
 export function suavizar(d: Uint8Array | undefined, c: Campo, r: Uint8Array, canal: number) {
   const { w, h } = c;
   if (!d) {
-    for (let i = canal; i < r.length; i += 2) r[i] = 0;
+    for (let i = canal; i < r.length; i += 4) r[i] = 0;
     return;
   }
   const l = new Uint16Array(w * h);
@@ -775,7 +775,7 @@ export function suavizar(d: Uint8Array | undefined, c: Campo, r: Uint8Array, can
   for (let y = 0; y < h; y++)
     for (let x = 0, i = y * w; x < w; x++, i++) {
       const v = (l[i] + (y ? l[i - w] : 0) + (y < h - 1 ? l[i + w] : 0)) / 9;
-      r[2 * i + canal] = Math.max(0, Math.min(255, (v - 51) * 1.67));
+      r[4 * i + canal] = Math.max(0, Math.min(255, (v - 51) * 1.67));
     }
 }
 /** Guarda o mapa em texto: tamanhos das faixas alternadas, começando pela não vista. */

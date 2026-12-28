@@ -164,7 +164,10 @@ try {
   await bt('Jogadores').click();
   await foto('m2_jogadores');
   assert.equal(await p.locator('.nome-ficha:not([hidden])').count(), 1);
-  ok('os jogadores não veem o inimigo atrás da porta');
+  const ocultos = () => est(() => window.motorMesa.v.ocultos);
+  assert.ok((await ocultos()).includes('estante96.7'), 'a estante da cozinha aparece');
+  assert.ok(!(await ocultos()).includes('mesa34.5'), 'a mesa do salão some');
+  ok('os jogadores não veem o inimigo nem a estante atrás da porta');
   await bt('De cima').click();
   await foto('m3_de_cima');
   await bt('Inclinada').click();
@@ -191,6 +194,7 @@ try {
   assert.equal(m.fichas[0].x, 7.5);
   await bt('Jogadores').click();
   await foto('m4_porta_aberta');
+  assert.ok(!(await ocultos()).includes('estante96.7'), 'a estante já vista some');
   await bt('Mestre').click();
   await p.keyboard.press('Control+z');
   m = await M();
@@ -214,6 +218,41 @@ try {
   const f1 = (await M()).fichas[0];
   assert.equal(Math.abs(f1.x - f0.x) + Math.abs(f1.y - f0.y), 1);
   ok('as setas andam um quadrado');
+  // a parede entre as salas: some quando taparia o personagem, fica inteira quando é o fundo da sala dele
+  const parede = (x, y) =>
+      est(
+        ([x, y]) => {
+          const s = window.usarMesa.getState();
+          window.usarMesa.setState({
+            mesa: {
+              ...s.mesa,
+              fichas: s.mesa.fichas.map((q, i) => (i ? q : { ...q, x, y, alto: undefined })),
+            },
+          });
+          // o ponto mais alto da parede entre as salas, longe das paredes de fora
+          const m = window.motorMesa;
+          let alto = 0;
+          for (const k of m.conteudo.children) {
+            const g = k.geometry?.attributes.position;
+            if (!k.name || !g || k.material === m.invisivel) continue;
+            for (let i = 0; i < g.count; i++)
+              if (Math.abs(g.getX(i) - 9) < 0.16 && g.getZ(i) > 1 && g.getZ(i) < 9.5)
+                alto = Math.max(alto, g.getY(i));
+          }
+          return [m.v.atual.join(), alto > 2 ? 'inteira' : 'baixa'];
+        },
+        [x, y],
+      ),
+    giro = await est(() => window.motorMesa.giro);
+  assert.deepEqual(await parede(3.5, 4.5), ['a', 'baixa']);
+  await foto('m14_sala_a');
+  assert.deepEqual(await parede(8.5, 4.5), ['b', 'inteira']);
+  assert.deepEqual(await parede(3.5, 4.5), ['a', 'baixa']);
+  await parede(8.5, 4.5);
+  await foto('m15_sala_b');
+  assert.equal(await est(() => window.motorMesa.giro), giro);
+  await parede(f1.x, f1.y);
+  ok('as paredes acompanham o cômodo do personagem');
   await leva([f1.x, f1.y], [2.5, 0.5]);
   m = await M();
   assert.equal(m.andar, 0);
