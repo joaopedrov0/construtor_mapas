@@ -641,9 +641,17 @@ export function montarObjeto(
 
 /** Malhas de um andar. Cada casa é montada à parte, no próprio nível do terreno. */
 export function montarAndar(p: Projeto, i: number, o: Opcoes): Baldes {
-  const cs = casas(p),
-    B = cs ? (new Map() as Baldes) : montarParte(p, i, o);
-  if (cs) for (const c of cs) for (const [k, g] of montarParte(c.p, i, o)) pega(B, k).subir(g, c.y);
+  return montarObjetos(p, i, o, montarEstrutura(p, i, o));
+}
+/** Tudo menos os objetos: não depende deles. */
+export function montarEstrutura(p: Projeto, i: number, o: Opcoes): Baldes {
+  const cs = casas(p);
+  if (!cs) return montarParte(p, i, o);
+  const B: Baldes = new Map();
+  for (const c of cs) for (const [k, g] of montarParte(c.p, i, o)) pega(B, k).subir(g, c.y);
+  return B;
+}
+export function montarObjetos(p: Projeto, i: number, o: Opcoes, B: Baldes = new Map()): Baldes {
   const an = p.andares[i],
     y0 = base(p, i) + 0.02;
   for (const q of an.objetos) {

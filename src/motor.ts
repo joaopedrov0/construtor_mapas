@@ -20,7 +20,16 @@ import {
   type Caminho,
 } from './modelo';
 import { CATALOGO } from './catalogo';
-import { montarAndar, montarObjeto, rodape, type Baldes, pega, daPonte } from './geometria';
+import {
+  montarEstrutura,
+  montarObjeto,
+  montarObjetos,
+  rodape,
+  type Baldes,
+  type Opcoes,
+  pega,
+  daPonte,
+} from './geometria';
 import { lance } from './escadas';
 import { acesa, barreiras, CORES_SOL, daAgua, fontes, mapaDeLuz, type Fonte } from './luzes';
 import { apoio, cantos, def, ehPlanta } from './objetos';
@@ -41,6 +50,7 @@ import {
 import { estiloDe } from './estilos';
 import { materialPintado, pintado } from './pintura';
 import { Acabamento, baseGrama, Mantos, temAcabamento, temGrama } from './efeitos';
+import { daEstrutura, dosObjetos, Estoque, iguais } from './prontas';
 import { Ritmo } from './ritmo';
 import { ehPonte, montarPonte } from './pontes';
 import { parte } from './casas';
@@ -253,8 +263,10 @@ export class Palco {
     this.medir();
     for (const m of this.motores) m.sujo = true;
   }
+  /** peças montadas, das duas vistas */ readonly estoque = new Estoque();
   /** O catálogo mudou: refaz sombras e geometrias guardadas. */
   recatalogar() {
+    this.estoque.limpar();
     for (const l of this.geos.values()) for (const [, g] of l) g.dispose();
     this.geos.clear();
     for (const m of this.motores) m.recatalogar();
@@ -264,6 +276,7 @@ export class Palco {
     this.ritmo.descartar();
     for (const m of [...this.motores]) m.descartar();
     for (const l of this.geos.values()) for (const [, g] of l) g.dispose();
+    this.estoque.limpar();
     this.morros?.g.dispose();
     this.acabamento.descartar();
     this.borda.dispose();
@@ -506,6 +519,7 @@ export class Motor {
   }
   private tochas: (Fonte & { andar: string })[] = [];
   private refazLuz: (() => void) | null = null;
+  /** do que saiu o mapa de luz atual */ private luzDe: unknown[] = [];
   /** Luzes que não são do mapa: as que as fichas da mesa carregam. Refaz só a luz, sem montar a cena. */
   acender(l: (Fonte & { andar: string })[]) {
     if (!l.length && !this.tochas.length) return;
@@ -665,6 +679,7 @@ export class Motor {
   recatalogar() {
     this.sombraObj.map?.dispose();
     this.sombraObj.map = atlas();
+    this.luzDe = [];
     if (this.p) {
       this.montar(this.v, true);
       this.desenhar();
@@ -1120,18 +1135,48 @@ export class Motor {
     this.limpar(this.conteudo);
     const total = p.andares.length;
     const por = (B: Baldes, f: (m: THREE.Mesh, k: string) => void) => {
-      for (const [k, b] of B) {
-        if (!b.i.length) continue;
-        const m = new THREE.Mesh(b.geo());
+      for (const [k, b] of B) if (b.i.length) poe(k, b.geo(), f);
+    };
+    const poe = (
+        k: string,
+        g: THREE.BufferGeometry,
+        f: (m: THREE.Mesh, k: string) => void,
+        fica = false,
+      ) => {
+        const m = new THREE.Mesh(g);
         m.name = k;
+        m.userData.fica = fica;
         f(m, k);
         if (k === 'obj:copa') this.vidraca(m, k);
         this.conteudo.add(m);
-        m.geometry.computeBoundingBox();
+        if (!g.boundingBox) g.computeBoundingBox();
         const y = m.geometry.boundingBox!.max.y;
         if (m.castShadow) this.topoReal = Math.max(this.topoReal, y);
         if (m.material !== this.invisivel) this.topo = Math.max(this.topo, y + m.position.y);
-      }
+      },
+      estrutura = daEstrutura(p),
+      objetos = dosObjetos(p),
+      rumo = v.inclinada && (v.isolar || v.interior) ? this.az : null;
+    /** Um andar do estoque. As paredes dependem do lado de onde se olha, e as janelas acesas, das luzes. */
+    const andar = (i: number, o: Opcoes, f: (m: THREE.Mesh, k: string) => void, tudo = false) => {
+      const nome = [
+          i,
+          o.luz,
+          o.telhado,
+          !!o.laje,
+          o.corte,
+          tudo ? '' : [v.inclinada, v.isolar],
+        ].join(),
+        acende = o.acesa ? [...objetos, sol.forca, ...this.sem] : [],
+        E = this.palco.estoque,
+        faz = tudo ? [...estrutura] : [...estrutura, rumo, ...acende];
+      for (const [k, g] of E.pegar('estrutura ' + nome, p, faz, () => montarEstrutura(p, i, o)))
+        poe(k, g, f, true);
+      const some = o.sem ? [...o.sem] : [];
+      for (const [k, g] of E.pegar('objetos ' + nome, p, [...objetos, ...some], () =>
+        montarObjetos(p, i, o),
+      ))
+        poe(k, g, f, true);
     };
     this.topo = this.topoReal = 0;
     const cheio = () => Infinity,
@@ -1144,7 +1189,7 @@ export class Motor {
         por(...this.pontes(1, some, (a) => a < ate));
         for (let i = 0; i < ate; i++) {
           const o = { alturaParede: cheio, luz: 1, telhado: true, corte: Infinity };
-          por(montarAndar(p, i, o), some);
+          andar(i, o, some, true);
           this.importadas(i, o, some);
         }
       };
@@ -1165,7 +1210,7 @@ export class Motor {
             corte: corta ? Infinity : CORTE,
             acesa: vidros(i),
           };
-        por(montarAndar(p, i, o), f);
+        andar(i, o, f);
         this.importadas(i, o, f);
         for (const m of [
           new THREE.Mesh(rodape(p, i), this.sombraPe),
@@ -1199,7 +1244,7 @@ export class Motor {
           continue;
         }
         const o = { alturaParede: cheio, luz: 1, telhado: true, corte: Infinity, acesa: vidros(i) };
-        por(montarAndar(p, i, o), f);
+        andar(i, o, f, !o.acesa);
         this.importadas(i, o, f);
       }
     else {
@@ -1216,7 +1261,7 @@ export class Motor {
           corte: Infinity,
           acesa: vidros(i),
         };
-        por(montarAndar(p, i, o), pinta);
+        andar(i, o, pinta, !o.acesa);
         this.importadas(i, o, pinta);
       }
       const aqui = {
@@ -1227,7 +1272,7 @@ export class Motor {
         sem,
         acesa: vidros(v.andar),
       };
-      por(montarAndar(p, v.andar, aqui), pinta);
+      andar(v.andar, aqui, pinta);
       this.importadas(v.andar, aqui, pinta);
       this.conteudo.add(
         new THREE.Mesh(rodape(p, v.andar), this.sombraPe),
@@ -1254,7 +1299,11 @@ export class Motor {
               .map((an, i) => ({ an, y: base(p, i) + (v.interior ? i * (v.afasta ?? 0) : 0) })),
         sem,
       );
-    this.refazLuz();
+    const daLuz: unknown[] = [...objetos, sol, ...sem, this.tochas].concat(
+      Object.entries(v as unknown as Record<string, unknown>).flat(),
+    );
+    if (!iguais(daLuz, this.luzDe)) this.refazLuz();
+    this.luzDe = daLuz;
     this.sombraVelha = true;
     this.tempoMontagem = performance.now() - t0;
   }

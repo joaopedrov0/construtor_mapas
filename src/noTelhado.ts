@@ -84,6 +84,11 @@ export function medeJanela(s: Superficie, x: number, z: number): Janela | null {
       if (s(x + d[1] * a - d[0] * b, z - d[0] * a - d[1] * b) < h - 0.12) return null;
   return { h, d, k, fundo };
 }
+/** `para` tem os mesmos telhados que `de`: aproveita o que já foi anotado. */
+export function herdar(de: Projeto, para: Projeto) {
+  const a = guarda.get(de);
+  if (a && a !== guarda.get(para)) guarda.set(para, Object.assign([], a, guarda.get(para)));
+}
 /** Altura do telhado, em metros, no ponto em quadrados. */
 export function alturaNoTelhado(p: Projeto, x: number, y: number): number {
   const c = parteEm(p, x, y),

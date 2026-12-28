@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { REAIS } from './estilos';
 import { NUBLADO } from './vida';
+import { ONDA, texturaDeRuido } from './ruido';
 const N = 512;
 /** Metros cobertos por uma repetição de cada textura. */
 export const ESCALA = 3;
@@ -394,6 +395,7 @@ export const MAX_LUZ = 24,
     /** meio e lado da ilha, em metros; o último diz onde o mapa fica: 0 em terra, 1 no céu, 2 no mar */ uIlhaC:
       { value: new THREE.Vector4(0, 0, 1, 0) },
     uTempo: { value: 0 },
+    uRuido: { value: texturaDeRuido() },
   };
 const NEVOA = 'uniform sampler2D uNevoa; uniform vec4 uNevoaArea; uniform vec2 uNevoaClaro;',
   ENEVOA =
@@ -618,7 +620,7 @@ void cantos(vec2 uv, out vec2 a, out vec2 b, out vec2 c, out vec3 w) { vec2 q = 
 vec4 solta(sampler2D t, vec2 uv, vec2 dx, vec2 dy, out vec3 w) { vec2 a, b, c; cantos(uv, a, b, c, w); vec4 A = textureGrad(t, uv + a, dx, dy), B = textureGrad(t, uv + b, dx, dy), C = textureGrad(t, uv + c, dx, dy); w = pow(max(w, 0.), vec3(6.)) * (.15 + vec3(A.g, B.g, C.g)); w /= w.x + w.y + w.z; return A * w.x + B * w.y + C * w.z; }
 vec4 soltaCom(sampler2D t, vec2 uv, vec3 w) { vec2 a, b, c, dx = dFdx(uv), dy = dFdy(uv); vec3 n; cantos(uv, a, b, c, n); return textureGrad(t, uv + a, dx, dy) * w.x + textureGrad(t, uv + b, dx, dy) * w.y + textureGrad(t, uv + c, dx, dy) * w.z; }
 vec3 soltaLados(sampler2D t, vec3 p, vec3 peso) { vec3 x = dFdx(p), y = dFdy(p), r = vec3(0.), w; if (peso.x > .01) r += solta(t, p.zy, x.zy, y.zy, w).rgb * peso.x; if (peso.y > .01) r += solta(t, p.xz, x.xz, y.xz, w).rgb * peso.y; if (peso.z > .01) r += solta(t, p.xy, x.xy, y.xy, w).rgb * peso.z; return r; }
-float onda(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(sorte(i).x, sorte(i + vec2(1., 0.)).x, f.x), mix(sorte(i + vec2(0., 1.)).x, sorte(i + 1.).x, f.x), f.y); }
+${ONDA}
 float nuvem(vec2 p) { vec2 q = mat2(.82, .57, -.57, .82) * p, t = vec2(sin(q.y * .31 + 1.7 * sin(q.x * .13)), sin(q.x * .27 + 2.1 * sin(q.y * .11))) * 2.6; return .875 + .15 * onda((p + t) / 19.) + .11 * onda((q - t) / 6.7 + 17.); }
 vec3 pesoSolo;
 `;
