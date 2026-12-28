@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { baixar, guardarItem, lerItem, type Envio } from '../correio';
-import { Icone, type NomeIcone } from '../icones';
+import { useRef, useState } from 'react';
+import { guardarItem, lerItem, type Envio } from '../correio';
+import type { NomeIcone } from '../icones';
 import { Barra, num, PainelCores } from '../partes';
 import { CONJUNTOS_MUNDO, NATURAL_MUNDO, type Tinta } from '../cores';
 import { comprimento } from '../regiao/modelo';
@@ -40,6 +40,29 @@ import {
   type Ferramenta,
 } from './estado';
 import type { Operacao } from './papel';
+import {
+  Ajustes,
+  Avisos,
+  BotaoIcone,
+  Cabecalho,
+  Rodape,
+  usePainel,
+  type Aba,
+  type Painel,
+  type Secao,
+} from '../mapa/Moldura';
+import {
+  Fila,
+  Marca,
+  Paleta,
+  PainelLinha,
+  quadrada,
+  Tamanho,
+  Tracado,
+  useFotos,
+  Vezes,
+} from '../mapa/controles';
+import { useTeclas } from '../mapa/teclas';
 import { Tela } from './Tela';
 
 const TERRA: [Operacao, string, NomeIcone, string][] = [
@@ -106,9 +129,9 @@ const NOME_MARCO = Object.fromEntries(
   ) as Record<TipoMarco, string>,
   NOME_LINHA = Object.fromEntries(LINHAS.map(([t, n]) => [t, n])) as Record<TipoLinha, string>;
 const NIVEIS: [string, number][] = [
-    ['Pouca', 0.24],
-    ['Média', 0.36],
-    ['Muita', 0.5],
+    ['Pouca terra', 0.24],
+    ['Média terra', 0.36],
+    ['Muita terra', 0.5],
   ],
   BLOCOS: [string, number][] = [
     ['Um continente', 1],
@@ -348,44 +371,43 @@ function DoMarco({ m }: { m: Marco }) {
   );
 }
 function DaLinha({ l }: { l: Linha }) {
-  const s = usar(),
+  const { r, sel } = usar(),
     u = comprimento(vista.motor?.caminho(l) ?? l.pontos);
+  const semViagem = l.tipo === 'rio' || l.tipo === 'muralha',
+    meio = l.tipo === 'rota' ? 'mar' : 'terra';
   return (
-    <section>
-      <h2>{NOME_LINHA[l.tipo]}</h2>
-      <label className="campo">
-        <span>Nome</span>
-        <input
-          aria-label="Nome da linha"
-          value={l.nome ?? ''}
-          placeholder="Sem nome"
-          onChange={(e) => muda.linha(l.id, { nome: e.target.value }, 'nome')}
+    <PainelLinha
+      titulo={NOME_LINHA[l.tipo]}
+      l={l}
+      mudar={(d, tag) => {
+        muda.linha(l.id, d, tag);
+      }}
+      tirar={() => {
+        tirar(sel);
+      }}
+      nota={semViagem ? `${num((u * r.km) / LARG, 0)} km` : viagem(u, r, meio)}
+      largura={
+        <Vezes
+          v={l.largura}
+          base={BASE[l.tipo]}
+          casas={2}
+          por={(largura) => {
+            muda.linha(l.id, { largura }, 'larg');
+          }}
         />
-      </label>
-      <p className="nota">
-        {l.tipo === 'rio' || l.tipo === 'muralha'
-          ? `${num((u * s.r.km) / LARG, 0)} km`
-          : viagem(u, s.r, l.tipo === 'rota' ? 'mar' : 'terra')}
-      </p>
-      <Barra
-        rotulo="Largura"
-        valor={l.largura / BASE[l.tipo]}
-        min={0.5}
-        max={3}
-        passo={0.1}
-        texto={`${num(l.largura / BASE[l.tipo])}×`}
-        mudar={(v) => muda.linha(l.id, { largura: +(v * BASE[l.tipo]).toFixed(2) }, 'larg')}
-      />
-      <p className="nota">Arraste os pontos amarelos para mudar o trajeto.</p>
-      <div className="linha">
-        {l.tipo === 'rio' && (
-          <button onClick={() => muda.linha(l.id, { pontos: [...l.pontos].reverse() })}>
+      }
+      botoes={
+        l.tipo === 'rio' && (
+          <button
+            onClick={() => {
+              muda.linha(l.id, { pontos: [...l.pontos].reverse() });
+            }}
+          >
             Inverter o curso
           </button>
-        )}
-        <button onClick={() => tirar(s.sel)}>Remover</button>
-      </div>
-    </section>
+        )
+      }
+    />
   );
 }
 function Pincel({ forca = true }: { forca?: boolean }) {
@@ -501,62 +523,48 @@ function Paises() {
     </>
   );
 }
+const tamanhoPlano = (v: number) => `${String(v)} × ${String(Math.round((v * 2) / 3))}`;
+const tamanhoGlobo = (v: number) => quadrada(v / 2);
 function Exportar() {
   const s = usar(),
     [px, setPx] = useState(4096),
     [nomes, setNomes] = useState(true),
     [quadros, setQuadros] = useState(false),
-    temQuadro = s.r.marcos.some((q) => q.tipo === 'regiao'),
-    [ocupado, setOcupado] = useState(false),
-    foto = async () => {
-      setOcupado(true);
-      s.por({ aviso: 'Gerando a imagem…' });
-      await new Promise((ok) => setTimeout(ok, 60));
-      try {
-        const c = s.globo
-            ? vista.motor!.fotografarGlobo(px / 2)
-            : vista.motor!.fotografar(px, { nomes, regioes: quadros }),
-          b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
-        if (!b)
-          throw new Error('O navegador não conseguiu gerar a imagem. Tente um tamanho menor.');
-        baixar(b, `${nomeArquivo()}${s.globo ? '-globo' : ''}-${c.width}x${c.height}.png`);
-        s.por({ aviso: '' });
-      } catch (e) {
-        s.por({ aviso: (e as Error).message });
-      } finally {
-        setOcupado(false);
-      }
-    };
+    [ocupado, fotos] = useFotos((aviso) => {
+      s.por({ aviso });
+    });
+  const { globo } = s,
+    { grade, km, marcos } = s.r;
+  const foto = () => {
+    const m = vista.motor;
+    if (!m) return;
+    const plano = () => m.fotografar(px, { nomes, regioes: quadros });
+    fotos([
+      {
+        nome: nomeArquivo() + (globo ? '-globo' : ''),
+        tirar: globo ? () => m.fotografarGlobo(px / 2) : plano,
+      },
+    ]);
+  };
+  const casas =
+    grade.tipo !== 'nenhuma' &&
+    `Cada casa da grade tem ${num((px * grade.km) / km)} pixels de largura.`;
+  const dica = globo
+    ? 'Sai o globo inteiro, virado como está agora, com fundo transparente.'
+    : casas;
   return (
     <>
       <div className="controles">
-        <label className="campo">
-          <span>Tamanho</span>
-          <select aria-label="Tamanho" value={px} onChange={(e) => setPx(+e.target.value)}>
-            {[2048, 4096, 8192].map((v) => (
-              <option key={v} value={v}>
-                {s.globo ? `${v / 2} × ${v / 2}` : `${v} × ${Math.round((v * 2) / 3)}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!s.globo && (
-          <>
-            <label className="marca">
-              <input type="checkbox" checked={nomes} onChange={(e) => setNomes(e.target.checked)} />
-              Nomes dos lugares
-            </label>
-            {temQuadro && (
-              <label className="marca">
-                <input
-                  type="checkbox"
-                  checked={quadros}
-                  onChange={(e) => setQuadros(e.target.checked)}
-                />
-                Quadros das regiões
-              </label>
-            )}
-          </>
+        <Tamanho rotulo="Tamanho" v={px} por={setPx} texto={globo ? tamanhoGlobo : tamanhoPlano} />
+        {!globo && (
+          <Marca v={nomes} por={setNomes}>
+            Nomes dos lugares
+          </Marca>
+        )}
+        {!globo && marcos.some((q) => q.tipo === 'regiao') && (
+          <Marca v={quadros} por={setQuadros}>
+            Quadros das regiões
+          </Marca>
         )}
       </div>
       <div className="opcoes" style={{ marginTop: 8 }}>
@@ -564,15 +572,7 @@ function Exportar() {
           Baixar PNG
         </button>
       </div>
-      {s.globo ? (
-        <p className="dica">Sai o globo inteiro, virado como está agora, com fundo transparente.</p>
-      ) : (
-        s.r.grade.tipo !== 'nenhuma' && (
-          <p className="dica">
-            Cada casa da grade tem {num((px * s.r.grade.km) / s.r.km)} pixels de largura.
-          </p>
-        )
-      )}
+      {dica && <p className="dica">{dica}</p>}
     </>
   );
 }
@@ -701,476 +701,280 @@ function Medidas() {
     </>
   );
 }
-export function App() {
-  const s = usar(),
-    { r, f } = s,
-    [menu, setMenu] = useState(false),
-    [terra, setTerra] = useState(0.36),
+const semAviso = () => {
+  usar.setState({ aviso: '' });
+};
+
+const comTinta = (op: Operacao) => {
+  usar.setState({ op });
+};
+const DaTerra = () => {
+  const op = usar((s) => s.op);
+  return (
+    <>
+      <Fila l={TERRA} v={op} por={comTinta} />
+      <Pincel forca={op === 'montanhas' || op === 'colinas'} />
+      <p className="dica">{TERRA.find((t) => t[0] === op)?.[3]}</p>
+    </>
+  );
+};
+const DoClima = () => {
+  const op = usar((s) => s.op);
+  return (
+    <>
+      <Fila l={CLIMA} v={op} por={comTinta} />
+      <Pincel />
+      <p className="dica">
+        {op === 'limpar'
+          ? 'Volta ao campo aberto: tira climas, árvores e montanhas.'
+          : 'As árvores desviam de montanhas, rios e cidades.'}
+      </p>
+    </>
+  );
+};
+const semTraco = () => {
+  usar.setState({ traco: [] });
+};
+const DasLinhas = () => {
+  const { linha, traco } = usar();
+  return (
+    <>
+      <Fila
+        l={LINHAS}
+        v={linha}
+        por={(v) => {
+          usar.setState({ linha: v, traco: [] });
+        }}
+      />
+      <p className="dica">{LINHAS.find((t) => t[0] === linha)?.[3]}</p>
+      {traco.length > 1 && (
+        <div className="opcoes" style={{ marginTop: 8 }}>
+          <Tracado concluir={concluirLinha} cancelar={semTraco} />
+        </div>
+      )}
+    </>
+  );
+};
+const DosLugares = () => (
+  <Paleta
+    l={LUGARES}
+    v={usar((s) => s.marco)}
+    por={(marco) => {
+      usar.setState({ marco, sel: null });
+    }}
+    alto
+  />
+);
+const SECOES: Partial<Record<string, Secao>> = {
+  terra: ['Terra e relevo', 'Pinte com o botão esquerdo. [ e ] mudam o tamanho.', DaTerra],
+  clima: ['Climas', 'O que cobre a terra.', DoClima],
+  paises: ['Países', 'Territórios, fronteiras e cores.', Paises],
+  linha: ['Rios e vias', 'Clique ponto a ponto. Enter ou clique duplo conclui.', DasLinhas],
+  marco: ['Lugares e nomes', 'Clique no mapa para colocar.', DosLugares],
+  cena: ['Aparência', 'O mesmo mapa, com outra tinta e outro papel.', Aparencia],
+  grade: ['Medidas', 'Tamanho do mundo, grade e viagem.', Medidas],
+  exportar: ['Exportar', 'Imagem para a mesa virtual ou para imprimir.', Exportar],
+};
+const RECADOS: Partial<Record<string, string>> = {
+  globo: 'Arraste para girar, roda aproxima. Clique duplo volta ao mapa plano naquele ponto.',
+  regua: 'Clique ponto a ponto para medir. Esc recomeça.',
+  apagar: 'Clique em um lugar, nome, rio ou via para remover.',
+};
+type AbaId = Exclude<Ferramenta, 'pincel' | 'balde'> | 'terra' | 'clima' | 'paises';
+/** Abas que são o pincel, com a primeira tinta de cada uma. */
+const TINTAS: Partial<Record<AbaId, Operacao>> = {
+  terra: 'terra',
+  clima: 'floresta',
+  paises: 'pais',
+};
+const ABAS: readonly Aba<AbaId>[] = [
+  ['selecionar', 'Selecionar', 'sel', 'Selecionar e mover (S)'],
+  ['regua', 'Régua', 'regua', 'Medir distância e viagem (R)'],
+  ['apagar', 'Apagar', 'apagar', 'Remover lugares e linhas (X)'],
+  ['terra', 'Terra', 'pico', 'Continentes, mares e serras'],
+  ['clima', 'Climas', 'arvore', 'Florestas, desertos, neve'],
+  ['paises', 'Países', 'bandeira', 'Territórios e fronteiras'],
+  ['linha', 'Rios e vias', 'rio', 'Rios, estradas, rotas e muralhas'],
+  ['marco', 'Lugares', 'cidade', 'Cidades, nomes e enfeites'],
+  ['cena', 'Aparência', 'cor', 'Papel, tinta e cores'],
+  ['grade', 'Medidas', 'hex', 'Tamanho, grade e viagem'],
+  ['exportar', 'Exportar', 'mapa', 'Baixar a imagem'],
+];
+/** Ferramentas que não soltam o que está selecionado. */
+const FICA: AbaId[] = ['selecionar'];
+/** Ferramentas que servem também com o globo aberto. */
+const NO_GLOBO: AbaId[] = ['selecionar', 'cena', 'grade', 'exportar'];
+const irPara = (p: Painel) => (id: AbaId) => {
+  const op = TINTAS[id];
+  usar.setState({
+    f: op ? 'pincel' : (id as Ferramenta),
+    ...(op && { op }),
+    traco: [],
+    globo: usar.getState().globo && NO_GLOBO.includes(id),
+    ...(FICA.includes(id) ? {} : { sel: null }),
+  });
+  p.setRecolhida(false);
+};
+
+function abaAtiva(f: Ferramenta, op: Operacao): AbaId {
+  if (f === 'balde') return 'paises';
+  if (f !== 'pincel') return f;
+  if (op === 'pais' || op === 'semPais') return 'paises';
+  return CLIMA.some((c) => c[0] === op) ? 'clima' : 'terra';
+}
+/** [ e ] mudam o tamanho do pincel. */
+const mudarPincel = (k: number) => {
+  const { f, pincel, por } = usar.getState();
+  if (f !== 'pincel') return;
+  por({ pincel: { ...pincel, raio: Math.max(6, Math.min(220, pincel.raio * k)) } });
+};
+/** Uma escolha entre botões, dentro do menu. */
+const Niveis = ({ l, v, por }: { l: [string, number][]; v: number; por: (v: number) => void }) => (
+  <div className="grupo quebra">
+    {l.map(([n, k]) => (
+      <button
+        key={n}
+        aria-pressed={v === k}
+        onClick={() => {
+          por(k);
+        }}
+      >
+        {n}
+      </button>
+    ))}
+  </div>
+);
+function Novo({ p }: { p: Painel }) {
+  const [terra, setTerra] = useState(0.36),
     [blocos, setBlocos] = useState(2),
-    [paises, setPaises] = useState(8),
-    [recolhida, setRecolhida] = useState(false),
-    arquivo = useRef<HTMLInputElement>(null),
-    menuRef = useRef<HTMLDivElement>(null);
-  const ir = (n: Ferramenta, d: Partial<Parameters<typeof s.por>[0]> = {}) => {
-      s.por({
-        f: n,
-        traco: [],
-        globo: usar.getState().globo && ['selecionar', 'cena', 'grade', 'exportar'].includes(n),
-        ...(n === 'selecionar' ? {} : { sel: null }),
-        ...d,
-      });
-      setRecolhida(false);
-    },
-    reg =
-      f === 'balde' || (f === 'pincel' && (s.op === 'pais' || s.op === 'semPais'))
-        ? 'paises'
-        : f === 'pincel'
-          ? CLIMA.some((c) => c[0] === s.op)
-            ? 'clima'
-            : 'terra'
-          : f;
-  useEffect(() => {
-    if (!s.aviso || s.aviso.endsWith('…')) return;
-    const t = setTimeout(() => s.por({ aviso: '' }), 6000);
-    return () => clearTimeout(t);
-  }, [s.aviso]);
-  useEffect(() => {
-    if (!menu) return;
-    const fora = (e: PointerEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    addEventListener('pointerdown', fora);
-    return () => removeEventListener('pointerdown', fora);
-  }, [menu]);
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      const q = usar.getState(),
-        k = e.key.toLowerCase(),
-        ctrl = e.ctrlKey || e.metaKey;
-      if (ctrl && k === 's') {
-        e.preventDefault();
-        salvar();
-        return;
-      }
-      if (
-        (e.target as HTMLElement).closest?.(
-          'input:not([type=range]):not([type=checkbox]), textarea, select',
-        )
-      )
-        return;
-      if (ctrl) {
-        if (k === 'z') {
-          e.preventDefault();
-          if (e.shiftKey) q.refazer();
-          else if (q.f === 'linha' && q.traco.length) q.por({ traco: q.traco.slice(0, -1) });
-          else q.desfazer();
-        } else if (k === 'y') {
-          e.preventDefault();
-          q.refazer();
-        }
-        return;
-      }
-      if (k === 'escape') {
-        if (q.traco.length) q.por({ traco: [] });
-        else if (q.sel) q.por({ sel: null });
-        else q.por({ f: 'selecionar' });
-        setMenu(false);
-      } else if (k === 'enter' && q.f === 'linha') {
-        e.preventDefault();
-        concluirLinha();
-      } else if (k === 'delete' || k === 'backspace') {
-        if (q.traco.length) q.por({ traco: q.traco.slice(0, -1) });
-        else tirar(q.sel);
-      } else if (k === 's') ir('selecionar');
-      else if (k === 'g') trocarGlobo();
-      else if (k === 'r') ir('regua');
-      else if (k === 'x') ir('apagar');
-      else if ((k === '[' || k === ']') && q.f === 'pincel')
-        q.por({
-          pincel: {
-            ...q.pincel,
-            raio: Math.max(6, Math.min(220, q.pincel.raio * (k === ']' ? 1.2 : 1 / 1.2))),
-          },
-        });
-    };
-    addEventListener('keydown', tecla);
-    return () => removeEventListener('keydown', tecla);
-  }, []);
-  const comMenu = (g: () => void) => () => {
-      setMenu(false);
-      g();
-    },
-    criar = async () => {
-      s.por({ carregando: 'Criando o mundo…' });
-      await new Promise((ok) => setTimeout(ok, 60));
+    [paises, setPaises] = useState(8);
+  const criar = () => {
+    usar.setState({ carregando: 'Criando o mundo…' });
+    setTimeout(() => {
       usar.setState({ carregando: '' });
       sortear({ semente: Math.floor(Math.random() * 1e6), terra, blocos, paises });
+    }, 60);
+  };
+  return (
+    <section>
+      <h2>Criar mundo</h2>
+      <Niveis l={NIVEIS} v={terra} por={setTerra} />
+      <Niveis l={BLOCOS} v={blocos} por={setBlocos} />
+      <Barra
+        rotulo="Países"
+        valor={paises}
+        min={0}
+        max={16}
+        passo={1}
+        texto={String(paises)}
+        mudar={setPaises}
+      />
+      <div className="linha">
+        <button className="forte" onClick={p.comMenu(criar)}>
+          Sortear mundo
+        </button>
+        <button onClick={p.comMenu(vazio)}>Papel vazio</button>
+      </div>
+    </section>
+  );
+}
+const soltar = () => {
+  usar.setState({ sel: null });
+};
+/** Ajustes do lugar ou da linha selecionada. */
+function DaSelecao() {
+  const { r, sel, globo } = usar();
+  if (!sel || globo) return null;
+  const m = sel.tipo === 'marco' && r.marcos.find((q) => q.id === sel.id),
+    l = sel.tipo === 'linha' && r.linhas.find((q) => q.id === sel.id);
+  if (!m && !l) return null;
+  return (
+    <Ajustes fechar={soltar}>
+      {m && <DoMarco key={m.id} m={m} />}
+      {l && <DaLinha key={l.id} l={l} />}
+    </Ajustes>
+  );
+}
+const aproximar = (k: number) => () => {
+  const m = vista.motor;
+  m?.zoom(k, m.larg / 2, m.altu / 2);
+};
+const Camera = ({ globo }: { globo: boolean }) => (
+  <div className="trilho">
+    <div className="placa coluna" role="group" aria-label="Câmera">
+      <BotaoIcone
+        nome="Enquadrar"
+        dica="Enquadrar tudo"
+        icone="enq"
+        onClick={() => vista.motor?.enquadrar()}
+      />
+      <BotaoIcone nome="Aproximar" icone="mais" onClick={aproximar(0.75)} />
+      <BotaoIcone nome="Afastar" icone="menos" onClick={aproximar(1 / 0.75)} />
+    </div>
+    <div className="placa coluna">
+      <BotaoIcone
+        nome="Ver como globo"
+        dica="Ver como globo (G)"
+        icone="globo"
+        aria-pressed={globo}
+        onClick={trocarGlobo}
+      />
+    </div>
+  </div>
+);
+
+export function App() {
+  const s = usar(),
+    p = usePainel(),
+    ir = irPara(p),
+    ativa = abaAtiva(s.f, s.op);
+  const noGlobo = s.globo && !SECOES[ativa];
+  useTeclas({
+    estado: usar.getState,
+    traca: 'linha',
+    salvar: () => void salvar(),
+    concluir: concluirLinha,
+    apagar: () => {
+      tirar(usar.getState().sel);
     },
-    m = s.sel?.tipo === 'marco' ? r.marcos.find((q) => q.id === s.sel!.id) : null,
-    l = s.sel?.tipo === 'linha' ? r.linhas.find((q) => q.id === s.sel!.id) : null,
-    meio = (k: number) => vista.motor?.zoom(k, vista.motor.larg / 2, vista.motor.altu / 2);
-  const b = (
-      {
-        terra: [
-          'Terra e relevo',
-          'Pinte com o botão esquerdo. [ e ] mudam o tamanho.',
-          <>
-            <div className="fila">
-              {TERRA.map(([o, n, i]) => (
-                <button key={o} aria-pressed={s.op === o} onClick={() => s.por({ op: o })}>
-                  <Icone n={i} t={26} />
-                  <span>{n}</span>
-                </button>
-              ))}
-            </div>
-            <Pincel forca={s.op === 'montanhas' || s.op === 'colinas'} />
-            <p className="dica">{TERRA.find((t) => t[0] === s.op)?.[3]}</p>
-          </>,
-        ],
-        clima: [
-          'Climas',
-          'O que cobre a terra.',
-          <>
-            <div className="fila">
-              {CLIMA.map(([o, n, c]) => (
-                <button key={o} aria-pressed={s.op === o} onClick={() => s.por({ op: o })}>
-                  <i style={{ background: c }} />
-                  <span>{n}</span>
-                </button>
-              ))}
-            </div>
-            <Pincel />
-            <p className="dica">
-              {s.op === 'limpar'
-                ? 'Volta ao campo aberto: tira climas, árvores e montanhas.'
-                : 'As árvores desviam de montanhas, rios e cidades.'}
-            </p>
-          </>,
-        ],
-        paises: ['Países', 'Territórios, fronteiras e cores.', <Paises />],
-        linha: [
-          'Rios e vias',
-          'Clique ponto a ponto. Enter ou clique duplo conclui.',
-          <>
-            <div className="fila">
-              {LINHAS.map(([o, n, i]) => (
-                <button
-                  key={o}
-                  aria-pressed={s.linha === o}
-                  onClick={() => s.por({ linha: o, traco: [] })}
-                >
-                  <Icone n={i} t={26} />
-                  <span>{n}</span>
-                </button>
-              ))}
-            </div>
-            <p className="dica">{LINHAS.find((t) => t[0] === s.linha)?.[3]}</p>
-            {s.traco.length > 1 && (
-              <div className="opcoes" style={{ marginTop: 8 }}>
-                <button className="forte" onClick={concluirLinha}>
-                  Concluir
-                </button>
-                <button onClick={() => s.por({ traco: [] })}>Cancelar</button>
-              </div>
-            )}
-          </>,
-        ],
-        marco: [
-          'Lugares e nomes',
-          'Clique no mapa para colocar.',
-          <div className="paleta">
-            {LUGARES.map(([g, q]) => (
-              <div key={g}>
-                <h3>{g}</h3>
-                <div className="fila">
-                  {q.map(([t, n, i]) => (
-                    <button
-                      key={t}
-                      aria-pressed={s.marco === t}
-                      style={{ height: 72 }}
-                      onClick={() => s.por({ marco: t, sel: null })}
-                    >
-                      <Icone n={i} t={26} />
-                      <span>{n}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>,
-        ],
-        cena: ['Aparência', 'O mesmo mapa, com outra tinta e outro papel.', <Aparencia />],
-        grade: ['Medidas', 'Tamanho do mundo, grade e viagem.', <Medidas />],
-        exportar: ['Exportar', 'Imagem para a mesa virtual ou para imprimir.', <Exportar />],
-      } as Partial<Record<string, [string, string, ReactNode]>>
-    )[reg],
-    aba = (id: string, n: string, i: NomeIcone, t: string, vai: () => void) => (
-      <button
-        key={id}
-        aria-pressed={reg === id}
-        title={t}
-        onClick={() => (reg === id && !recolhida ? ir('selecionar') : vai())}
-      >
-        <Icone n={i} t={22} />
-        <span>{n}</span>
-      </button>
-    );
+    ir,
+    fechar: () => {
+      p.setMenu(false);
+    },
+    pincel: mudarPincel,
+    outras: { g: trocarGlobo },
+  });
   return (
     <div className="app regiao">
       <h1 className="oculto">Construtor de mapas: editor de mundo</h1>
       <Tela />
-      <header>
-        <div className="lado" ref={menuRef}>
-          <div className="placa">
-            <button
-              className="ic"
-              aria-label="Menu do mapa"
-              title="Menu do mapa"
-              aria-expanded={menu}
-              onClick={() => setMenu(!menu)}
-            >
-              <Icone n="menu" />
-            </button>
-            <input
-              className="nome"
-              aria-label="Nome do mundo"
-              value={r.nome}
-              onChange={(e) => muda.mundo({ nome: e.target.value })}
-            />
-          </div>
-          {menu && (
-            <div className="placa menu">
-              <div className="acoes">
-                <button onClick={comMenu(() => arquivo.current?.click())}>Abrir</button>
-                <button title="Ctrl+S" onClick={comMenu(salvar)}>
-                  Salvar arquivo
-                </button>
-              </div>
-              <section>
-                <h2>Criar mundo</h2>
-                <div className="grupo quebra">
-                  {NIVEIS.map(([n, v]) => (
-                    <button key={n} aria-pressed={terra === v} onClick={() => setTerra(v)}>
-                      {n} terra
-                    </button>
-                  ))}
-                </div>
-                <div className="grupo quebra">
-                  {BLOCOS.map(([n, v]) => (
-                    <button key={n} aria-pressed={blocos === v} onClick={() => setBlocos(v)}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                <Barra
-                  rotulo="Países"
-                  valor={paises}
-                  min={0}
-                  max={16}
-                  passo={1}
-                  texto={String(paises)}
-                  mudar={setPaises}
-                />
-                <div className="linha">
-                  <button className="forte" onClick={comMenu(criar)}>
-                    Sortear mundo
-                  </button>
-                  <button onClick={comMenu(vazio)}>Papel vazio</button>
-                </div>
-              </section>
-              <section>
-                <h2>Outros mapas</h2>
-                <p className="nota">
-                  <a href="./regiao.html">Editor de regiões</a>: um pedaço do mundo, em 3D.
-                  <br />
-                  <a href="./cidade.html">Editor de cidades</a>: bairros, ruas e movimento.
-                  <br />
-                  <a href="./index.html">Editor de construções</a>: casas, castelos e cavernas por
-                  dentro.
-                </p>
-              </section>
-              <section>
-                <h2>Mouse e teclado</h2>
-                <p className="nota">
-                  Botão direito move. Roda aproxima. S seleciona, R mede, X apaga, G mostra o globo.
-                  Ctrl+Z desfaz.
-                </p>
-              </section>
-            </div>
-          )}
-        </div>
-        <input
-          ref={arquivo}
-          type="file"
-          accept=".json"
-          hidden
-          onChange={(e) => {
-            abrirArquivo(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
+      <Cabecalho
+        s={s}
+        p={p}
+        oque="o mundo"
+        salvar={salvar}
+        abrir={abrirArquivo}
+
+        outros={['regiao', 'cidade', 'index']}
+        teclas="Botão direito move. Roda aproxima. S seleciona, R mede, X apaga, G mostra o globo. Ctrl+Z desfaz."
+        novo={<Novo p={p} />}
+        mudarNome={(nome) => {
+          muda.mundo({ nome });
+        }}
+      >
         <span />
-        <div className="lado fim">
-          <div className="placa">
-            <button
-              className="ic"
-              aria-label="Desfazer"
-              title="Desfazer (Ctrl+Z)"
-              disabled={!s.antes.length}
-              onClick={s.desfazer}
-            >
-              <Icone n="desf" />
-            </button>
-            <button
-              className="ic"
-              aria-label="Refazer"
-              title="Refazer (Ctrl+Y)"
-              disabled={!s.depois.length}
-              onClick={s.refazer}
-            >
-              <Icone n="refa" />
-            </button>
-            <i className="risco" />
-            <button
-              title={
-                s.pendente
-                  ? 'Há mudanças guardadas só neste navegador. Baixe o arquivo para não perder o mapa (Ctrl+S)'
-                  : 'Baixa o mundo em um arquivo (Ctrl+S)'
-              }
-              onClick={salvar}
-            >
-              Salvar{s.pendente && <i className="pendente" aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
-      </header>
-      <div className="trilho">
-        <div className="placa coluna" role="group" aria-label="Câmera">
-          <button
-            className="ic"
-            aria-label="Enquadrar"
-            title="Enquadrar tudo"
-            onClick={() => vista.motor?.enquadrar()}
-          >
-            <Icone n="enq" />
-          </button>
-          <button
-            className="ic"
-            aria-label="Aproximar"
-            title="Aproximar"
-            onClick={() => meio(0.75)}
-          >
-            <Icone n="mais" />
-          </button>
-          <button
-            className="ic"
-            aria-label="Afastar"
-            title="Afastar"
-            onClick={() => meio(1 / 0.75)}
-          >
-            <Icone n="menos" />
-          </button>
-        </div>
-        <div className="placa coluna">
-          <button
-            className="ic"
-            aria-label="Ver como globo"
-            title="Ver como globo (G)"
-            aria-pressed={s.globo}
-            onClick={trocarGlobo}
-          >
-            <Icone n="globo" />
-          </button>
-        </div>
-      </div>
-      {(m || l) && !s.globo && (
-        <aside className="placa" aria-label="Ajustes">
-          <button
-            className="ic fecha"
-            aria-label="Fechar ajustes"
-            title="Fechar"
-            onClick={() => s.por({ sel: null })}
-          >
-            <Icone n="fecha" t={16} />
-          </button>
-          {m ? <DoMarco key={m.id} m={m} /> : <DaLinha key={l!.id} l={l!} />}
-        </aside>
-      )}
-      {s.aviso && (
-        <p className="placa aviso" role="status">
-          {s.aviso}
-        </p>
-      )}
-      {s.carregando && (
-        <div className="carregando" role="status">
-          <div className="placa">
-            <i className="roda" />
-            <p>{s.carregando}</p>
-          </div>
-        </div>
-      )}
-      <footer>
-        {s.globo && !b && (
-          <div className="placa bandeja curta">
-            <p className="dica">
-              Arraste para girar, roda aproxima. Clique duplo volta ao mapa plano naquele ponto.
-            </p>
-          </div>
-        )}
-        {f === 'regua' && (
-          <div className="placa bandeja curta">
-            <p className="dica">Clique ponto a ponto para medir. Esc recomeça.</p>
-          </div>
-        )}
-        {f === 'apagar' && (
-          <div className="placa bandeja curta">
-            <p className="dica">Clique em um lugar, nome, rio ou via para remover.</p>
-          </div>
-        )}
-        {b && (
-          <div
-            className={recolhida ? 'placa bandeja curta' : 'placa bandeja'}
-            role="region"
-            aria-label={b[0]}
-          >
-            <div className="regra">
-              <b>{b[0]}</b>
-              <span>{b[1]}</span>
-              <button
-                className="ic"
-                aria-label={recolhida ? 'Abrir bandeja' : 'Recolher bandeja'}
-                aria-expanded={!recolhida}
-                onClick={() => setRecolhida(!recolhida)}
-              >
-                <Icone n={recolhida ? 'abre' : 'desce'} t={18} />
-              </button>
-            </div>
-            {!recolhida && b[2]}
-          </div>
-        )}
-        <nav className="placa" aria-label="Ferramentas">
-          {aba('selecionar', 'Selecionar', 'sel', 'Selecionar e mover (S)', () => ir('selecionar'))}
-          {aba('regua', 'Régua', 'regua', 'Medir distância e viagem (R)', () => ir('regua'))}
-          {aba('apagar', 'Apagar', 'apagar', 'Remover lugares e linhas (X)', () => ir('apagar'))}
-          <i className="risco" />
-          {aba('terra', 'Terra', 'pico', 'Continentes, mares e serras', () =>
-            ir('pincel', { op: 'terra' }),
-          )}
-          {aba('clima', 'Climas', 'arvore', 'Florestas, desertos, neve', () =>
-            ir('pincel', { op: 'floresta' }),
-          )}
-          {aba('paises', 'Países', 'bandeira', 'Territórios e fronteiras', () =>
-            ir('pincel', { op: 'pais' }),
-          )}
-          {aba('linha', 'Rios e vias', 'rio', 'Rios, estradas, rotas e muralhas', () =>
-            ir('linha'),
-          )}
-          {aba('marco', 'Lugares', 'cidade', 'Cidades, nomes e enfeites', () => ir('marco'))}
-          {aba('cena', 'Aparência', 'cor', 'Papel, tinta e cores', () => ir('cena'))}
-          {aba('grade', 'Medidas', 'hex', 'Tamanho, grade e viagem', () => ir('grade'))}
-          {aba('exportar', 'Exportar', 'mapa', 'Baixar a imagem', () => ir('exportar'))}
-        </nav>
-      </footer>
+      </Cabecalho>
+      <Camera globo={s.globo} />
+      <DaSelecao />
+      <Avisos s={s} some={semAviso} />
+      <Rodape
+        p={p}
+        ativa={ativa}
+        secao={SECOES[ativa]}
+        recado={RECADOS[noGlobo ? 'globo' : ativa]}
+        abas={ABAS}
+        ir={ir}
+      />
     </div>
   );
 }

@@ -1,16 +1,8 @@
 /** Estado do editor de cidades. O chão fica fora do React: é grande e muda a cada quadro do pincel. */
 import { create } from 'zustand';
-import { baixar, guardarItem, lerItem } from '../correio';
-import {
-  Chao,
-  guardar,
-  ler,
-  TUDO,
-  type Area,
-  type Copia,
-  type Guardado,
-  type Operacao,
-} from './chao';
+import { criarArquivo } from '../mapa/arquivo';
+import { criarHistoria, mudarLugar, trocar, type Acoes, type Comum } from '../mapa/historia';
+import { Chao, guardar, ler, TUDO, type Area, type Copia, type Operacao } from './chao';
 import { deFrente, gerar, type Receita } from './gerador';
 import { juntar, marca, type Estrago } from './danos';
 import {
@@ -43,13 +35,7 @@ export type Ferramenta =
   | 'cena'
   | 'exportar';
 export type Selecao = { tipo: 'marco' | 'via' | 'bairro'; id: string } | null;
-interface Passo {
-  r?: [Cidade, Cidade];
-  t?: { area: Area; antes: Copia; depois: Copia };
-  lado?: [number, number];
-}
-interface Estado {
-  r: Cidade;
+interface Estado extends Comum<Cidade, Area, Copia>, Acoes<Cidade, Area, Copia> {
   f: Ferramenta;
   op: Operacao;
   pincel: { raio: number; forca: number };
@@ -66,27 +52,10 @@ interface Estado {
   andando: boolean;
   correndo: boolean;
   erguendo: boolean;
-  antes: Passo[];
-  depois: Passo[];
-  pendente: boolean;
-  aviso: string;
-  carregando: string;
-  marca: { tag: string; t: number };
   por: (s: Partial<Omit<Estado, 'por'>>) => void;
-  mudar: (f: (r: Cidade) => Cidade, tag?: string) => void;
-  pintou: (area: Area, antes: Copia, r?: (r: Cidade) => Cidade) => void;
-  desfazer: () => void;
-  refazer: () => void;
-  abrir: (r: Cidade, c: Copia, pendente?: boolean) => void;
 }
 export const chao = new Chao(1200),
   vista: { motor: Motor | null } = { motor: null };
-const LIMITE = 80,
-  zera = { tag: '', t: 0 };
-const aplicar = (p: Passo, i: 0 | 1) => {
-  if (p.lado) chao.lado = p.lado[i];
-  if (p.t) chao.repor(p.t.area, i ? p.t.depois : p.t.antes);
-};
 export const usar = create<Estado>((set, get) => ({
   r: novaCidade(),
   f: 'selecionar',
@@ -110,103 +79,26 @@ export const usar = create<Estado>((set, get) => ({
   pendente: false,
   aviso: '',
   carregando: 'Carregando o mapa…',
-  marca: zera,
+  marca: { tag: '', t: 0 },
   por: (s) => set(s),
-  mudar: (f, tag = '') => {
-    const s = get(),
-      r = f(s.r),
-      agora = Date.now();
-    if (r === s.r) return;
-    const u = s.antes[s.antes.length - 1],
-      junta =
-        tag &&
-        tag === s.marca.tag &&
-        (agora - s.marca.t < 1200 || tag.startsWith('dano')) &&
-        u?.r &&
-        !u.t;
-    set({
-      r,
-      antes: junta
-        ? [...s.antes.slice(0, -1), { r: [u.r![0], r] }]
-        : [...s.antes, { r: [s.r, r] as [Cidade, Cidade] }].slice(-LIMITE),
-      depois: [],
-      marca: { tag, t: agora },
-      pendente: true,
-    });
-  },
-  pintou: (area, antes, f) => {
-    const s = get(),
-      r = f ? f(s.r) : s.r;
-    set({
-      r,
-      antes: [
-        ...s.antes,
-        {
-          r: r === s.r ? undefined : ([s.r, r] as [Cidade, Cidade]),
-          t: { area, antes: chao.recorte(area, antes), depois: chao.recorte(area) },
-        },
-      ].slice(-LIMITE),
-      depois: [],
-      marca: zera,
-      pendente: true,
-    });
-  },
-  // a hora fica como está: voltar uma casa não devia trazer a noite junto
-  desfazer: () => {
-    const s = get(),
-      p = s.antes[s.antes.length - 1];
-    if (!p) return;
-    aplicar(p, 0);
-    set({
-      antes: s.antes.slice(0, -1),
-      depois: [p, ...s.depois],
-      r: p.r ? { ...p.r[0], hora: s.r.hora } : s.r,
-      traco: [],
-      marca: zera,
-      pendente: true,
-    });
-    if (p.t) vista.motor?.chaoMudou();
-    limpa();
-  },
-  refazer: () => {
-    const s = get(),
-      p = s.depois[0];
-    if (!p) return;
-    aplicar(p, 1);
-    set({
-      depois: s.depois.slice(1),
-      antes: [...s.antes, p],
-      r: p.r ? { ...p.r[1], hora: s.r.hora } : s.r,
-      traco: [],
-      marca: zera,
-      pendente: true,
-    });
-    if (p.t) vista.motor?.chaoMudou();
-    limpa();
-  },
-  abrir: (r, c, pendente = false) => {
-    const s = get(),
-      p: Passo = {
-        r: [s.r, r],
-        t: { area: TUDO, antes: chao.copia(), depois: c },
-        lado: [chao.lado, r.lado],
-      };
-    aplicar(p, 1);
-    set({
-      r,
-      antes: s.carregando ? [] : [...s.antes, p].slice(-LIMITE),
-      depois: [],
-      sel: null,
-      traco: [],
-      pendente,
-      f: 'selecionar',
-      bairro: r.bairros[0]?.n ?? 0,
-      marca: zera,
-    });
-    vista.motor?.mostrar(r);
-    vista.motor?.chaoMudou();
-    vista.motor?.enquadrar();
-  },
+  ...criarHistoria<Cidade, Area, Copia>(get, set, {
+    campo: chao,
+    tudo: TUDO,
+    limite: 80,
+    redesenhar: () => vista.motor?.chaoMudou(),
+    mostrar: (r) => {
+      vista.motor?.mostrar(r);
+      vista.motor?.chaoMudou();
+      vista.motor?.enquadrar();
+    },
+    limpar: () => {
+      limpa();
+    },
+    aoAbrir: (r) => ({ sel: null, f: 'selecionar', bairro: r.bairros[0]?.n ?? 0 }),
+    sempreJunta: (tag) => tag.startsWith('dano'),
+    // a hora fica como está: voltar uma casa não devia trazer a noite junto
+    manter: (r, atual) => ({ ...r, hora: atual.hora }),
+  }),
 }));
 function limpa() {
   const { sel, r, bairro } = usar.getState();
@@ -224,19 +116,9 @@ function limpa() {
 
 export const muda = {
   marco: (id: string, d: Partial<Marco>, tag = '') =>
-    usar
-      .getState()
-      .mudar(
-        (r) => ({ ...r, marcos: r.marcos.map((m) => (m.id === id ? { ...m, ...d } : m)) }),
-        tag && tag + id,
-      ),
+    usar.getState().mudar((r) => ({ ...r, marcos: trocar(r.marcos, id, d) }), tag && tag + id),
   via: (id: string, d: Partial<Via>, tag = '') =>
-    usar
-      .getState()
-      .mudar(
-        (r) => ({ ...r, vias: r.vias.map((m) => (m.id === id ? { ...m, ...d } : m)) }),
-        tag && tag + id,
-      ),
+    usar.getState().mudar((r) => ({ ...r, vias: trocar(r.vias, id, d) }), tag && tag + id),
   bairro: (n: number, d: Partial<Bairro>, tag = '') =>
     usar
       .getState()
@@ -352,15 +234,7 @@ export function estragar(ps: Ponto[], gesto: string) {
 }
 /** Muda o lugar da cidade. O fundo do mar já vem com peixes. */
 export const mudarOnde = (onde: Cidade['onde']) =>
-  usar.getState().mudar((r) =>
-    r.onde === onde
-      ? r
-      : {
-          ...r,
-          onde,
-          vida: onde === 'mar' && !r.vida?.peixes ? { ...r.vida, peixes: 0.6 } : r.vida,
-        },
-  );
+  usar.getState().mudar((r) => mudarLugar(r, onde));
 /** Transforma as vielas automáticas em ruas comuns, para poder mexer nelas. */
 export function fixarVielas() {
   const s = usar.getState(),
@@ -392,58 +266,6 @@ export function sortear(r: Receita) {
   usar.getState().abrir(g.c, g.t.copia(), true);
 }
 
-// ---- arquivo e salvamento automático
-const limpo = (n: string) =>
-  n
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w-]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'cidade';
-export const nomeArquivo = () => limpo(usar.getState().r.nome);
-export async function salvar() {
-  const { r } = usar.getState(),
-    g = await guardar(chao.copia());
-  baixar(
-    new Blob([JSON.stringify({ ...r, chao: g })], { type: 'application/json' }),
-    `${limpo(r.nome)}.cidade.json`,
-  );
-  if (usar.getState().r === r) usar.setState({ pendente: false });
-  await gravar();
-}
-export async function abrirArquivo(f?: File) {
-  if (!f) return;
-  try {
-    const d = JSON.parse(await f.text()) as Cidade & { chao: Guardado },
-      r = validar(d);
-    usar.getState().abrir(r, await ler(d.chao));
-  } catch (e) {
-    usar.getState().por({
-      aviso:
-        e instanceof SyntaxError
-          ? 'Este arquivo não é um mapa do Construtor.'
-          : (e as Error).message,
-    });
-  }
-}
-interface Salvo {
-  r: Cidade;
-  c: Copia;
-  pendente: boolean;
-}
-let relogioG = 0,
-  falhou = false;
-const gravar = async () => {
-  clearTimeout(relogioG);
-  const { r, pendente } = usar.getState();
-  try {
-    await guardarItem('cidade', { r, c: chao.copia(), pendente } satisfies Salvo);
-    falhou = false;
-  } catch {
-    if (!falhou)
-      usar.setState({ aviso: 'O navegador não conseguiu salvar automaticamente. Use “Salvar”.' });
-    falhou = true;
-  }
-};
 export const EXEMPLO: Receita = {
   semente: 7,
   lado: 1200,
@@ -452,27 +274,16 @@ export const EXEMPLO: Receita = {
   rumo: 0.5,
   nome: 'Porto Claro',
 };
-export async function comecar() {
-  let s: Salvo | undefined;
-  try {
-    s = await lerItem<Salvo>('cidade');
-    if (s) usar.getState().abrir(validar(s.r), s.c, s.pendente);
-  } catch (e) {
-    console.warn('Cidade salva ilegível; abrindo o exemplo.', e);
-    s = undefined;
-  }
-  if (!s) {
+export const { nomeArquivo, salvar, abrirArquivo, comecar } = criarArquivo({
+  usar,
+  campo: chao,
+  tipo: 'cidade',
+  chave: 'cidade',
+  parte: 'chao',
+  guardar,
+  ler,
+  validar,
+  exemplo: () => {
     sortear(EXEMPLO);
-    usar.setState({ pendente: false });
-  }
-  usar.setState({ carregando: '', antes: [] });
-  usar.subscribe((a, b) => {
-    if (a.antes !== b.antes || a.r !== b.r || a.pendente !== b.pendente) {
-      clearTimeout(relogioG);
-      relogioG = window.setTimeout(gravar, 700);
-    }
-  });
-  addEventListener('visibilitychange', () => {
-    if (document.hidden) gravar();
-  });
-}
+  },
+});

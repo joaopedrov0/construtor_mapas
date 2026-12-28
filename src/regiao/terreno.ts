@@ -1,4 +1,5 @@
 /** Relevo e climas de uma região, em uma grade fixa. Os pincéis usam ruído para o resultado parecer natural. */
+import type { Area } from '../mapa/gestos';
 export const N = 513,
   ALTO = 6000,
   FUNDO = -1500;
@@ -25,12 +26,7 @@ export type Operacao =
   | 'suavizar'
   | 'planicie'
   | Clima;
-export interface Area {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
+export type { Area };
 export interface Pincel {
   op: Operacao;
   /** km */ raio: number;
@@ -274,15 +270,6 @@ export interface Copia {
   b: Uint8Array;
 }
 export const TUDO: Area = { x0: 0, y0: 0, x1: N - 1, y1: N - 1 };
-export const unir = (a: Area | null, b: Area): Area =>
-  a
-    ? {
-        x0: Math.min(a.x0, b.x0),
-        y0: Math.min(a.y0, b.y0),
-        x1: Math.max(a.x1, b.x1),
-        y1: Math.max(a.y1, b.y1),
-      }
-    : b;
 
 // ---- arquivo: alturas em passos de 25 cm, tudo comprimido
 const fluxo = async (d: Uint8Array, t: CompressionStream | DecompressionStream) =>

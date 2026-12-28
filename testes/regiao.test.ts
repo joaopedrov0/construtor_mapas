@@ -9,7 +9,8 @@ import {
   validar,
   viagem,
 } from '../src/regiao/modelo';
-import { guardar, ler, N, Terreno, TUDO, unir, type Operacao } from '../src/regiao/terreno';
+import { guardar, ler, N, Terreno, TUDO, type Operacao } from '../src/regiao/terreno';
+import { unir } from '../src/mapa/gestos';
 import { exemplo } from '../src/regiao/exemplo';
 const traco = (t: Terreno, op: Operacao, x: number, y: number, vezes = 1, raio = 8, forca = 1) => {
   const antes = t.h.slice();

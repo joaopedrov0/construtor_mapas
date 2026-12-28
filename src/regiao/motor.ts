@@ -9,17 +9,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ate, escala, tracado, type Linha, type Marco, type Ponto, type Regiao } from './modelo';
 import { fbm, N, type Pincel, type Terreno } from './terreno';
 import { MINI, miniatura, RAIO } from './miniaturas';
-import {
-  COMUM,
-  LUGAR,
-  COR_MAR,
-  COR_TERRENO,
-  NORMAL_TERRENO,
-  POS_F,
-  POS_V,
-  VERT_TERRENO,
-} from './sombreado';
+import { COMUM, LUGAR, COR_MAR, COR_TERRENO, NORMAL_TERRENO, VERT_TERRENO } from './sombreado';
 
+import { Maquete, materialDe, texturaDe, type Caixa, type ExtrasComuns } from '../mapa/Maquete';
 const TEX = import.meta.glob('../../conjuntos/Realista/materiais/{rocha,grama,areia}.jpg', {
   eager: true,
   query: '?url',
@@ -37,20 +29,8 @@ const ACESOS: Marco['tipo'][] = [
 ];
 const TRACOS = 4096,
   MASCARA = 1024,
-  FOV = 32,
   ANIS = 8;
-export interface Camera {
-  x: number;
-  y: number;
-  /** km até o centro */ dist: number;
-  rumo: number;
-  /** graus acima do horizonte */ queda: number;
-  planta: boolean;
-}
-export interface Extras {
-  selecao?: string | null;
-  tracado?: { pontos: Ponto[]; rotulo?: string; regua?: boolean } | null;
-  pincel?: { p: Ponto; raio: number } | null;
+export interface Extras extends ExtrasComuns {
   nomes?: boolean;
   grade?: boolean;
 }
@@ -63,12 +43,7 @@ const FONTE = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
     castelo: 16,
   };
 
-export class Motor {
-  r: THREE.WebGLRenderer;
-  cena = new THREE.Scene();
-  cam: Camera = { x: 30, y: 30, dist: 100, rumo: 0, queda: 48, planta: false };
-  private persp = new THREE.PerspectiveCamera(FOV, 1, 0.1, 500);
-  private orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+export class Motor extends Maquete<Extras> {
   private sol = new THREE.DirectionalLight('#fff1d8', 3.4);
   private ceu = new THREE.HemisphereLight('#cfe0f2', '#6d6552', 1.35);
   private u: Record<string, THREE.IUniform>;
@@ -102,69 +77,40 @@ export class Motor {
       emissive: '#ff9436',
       emissiveIntensity: 0,
     });
-  private alvo = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
-  private pos: THREE.ShaderMaterial;
-  private quadro: THREE.Mesh;
-  private camPos = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private reg: Regiao | null = null;
   private riscos: Linha[] | null = null;
-  private pedido = 0;
-  extras: Extras = {};
-  larg = 1;
-  altu = 1;
-  aoDesenhar: (() => void) | null = null;
-  quadros = 0;
   vida: Cenario;
   private andando = true;
-  private antesT = 0;
-  private sombra: [number, number] = [0, 0];
-  private luz = new THREE.Color(1, 1, 1);
 
   constructor(
     tela: HTMLCanvasElement,
-    private cima: HTMLCanvasElement,
+    cima: HTMLCanvasElement,
     public t: Terreno,
   ) {
-    const r = (this.r = new THREE.WebGLRenderer({
-      canvas: tela,
-      antialias: false,
-      powerPreference: 'high-performance',
-    }));
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    r.shadowMap.autoUpdate = false;
-    r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    r.setClearColor(0, 0);
+    super(
+      tela,
+      cima,
+      t,
+      { x: 30, y: 30, dist: 100, rumo: 0, queda: 48, planta: false },
+      {
+        enquadra: [2.35, 1.95],
+        perto: [0.05, 0.03],
+        planta: [1, 60],
+        minimo: (lado) => lado * 0.08,
+        quedaMinima: 18,
+      },
+    );
     this.tela2.width = this.tela2.height = TRACOS;
     this.masc.width = this.masc.height = MASCARA;
     this.tracos = new THREE.CanvasTexture(this.tela2);
     this.tracos.anisotropy = ANIS;
-    const dado = (
-      d: Uint8Array | Float32Array,
-      f: THREE.PixelFormat,
-      tp: THREE.TextureDataType,
-      l: THREE.MagnificationTextureFilter,
-    ) => {
-      const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, N, N, f, tp);
-      x.magFilter = l;
-      x.minFilter = l;
-      x.unpackAlignment = 1;
-      x.needsUpdate = true;
-      return x;
-    };
-    this.alt = dado(t.h, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
-    this.ca = dado(t.a, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
-    this.cb = dado(t.b, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
-    const foto = (n: string) => {
-      const x = new THREE.TextureLoader().load(
-        TEX[`../../conjuntos/Realista/materiais/${n}.jpg`],
-        () => this.pedir(),
-      );
-      x.wrapS = x.wrapT = THREE.RepeatWrapping;
-      x.colorSpace = THREE.SRGBColorSpace;
-      x.anisotropy = ANIS;
-      return x;
-    };
+    this.alt = texturaDe(t.h, N, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
+    this.ca = texturaDe(t.a, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
+    this.cb = texturaDe(t.b, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
+    const foto = (n: string) =>
+      materialDe(TEX[`../../conjuntos/Realista/materiais/${n}.jpg`], ANIS, () => {
+        this.pedir();
+      });
     this.u = {
       uAlt: { value: this.alt },
       uCa: { value: this.ca },
@@ -376,55 +322,6 @@ export class Motor {
       this.vida.grupo,
       this.lugar.grupo,
     );
-    this.pos = new THREE.ShaderMaterial({
-      depthTest: false,
-      depthWrite: false,
-      vertexShader: POS_V,
-      fragmentShader: POS_F,
-      uniforms: {
-        uImg: { value: null },
-        uPx: { value: new THREE.Vector2() },
-        uParte: { value: new THREE.Vector4(0, 0, 1, 1) },
-        uFiltro: { value: 0 },
-        uFundo: { value: 1 },
-      },
-    });
-    this.quadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.pos);
-    this.quadro.frustumCulled = false;
-  }
-  descartar() {
-    cancelAnimationFrame(this.pedido);
-    this.r.dispose();
-    this.alvo.dispose();
-  }
-  medir(w: number, h: number) {
-    if (!w || !h) return;
-    const k = Math.min(devicePixelRatio, 2);
-    this.larg = w;
-    this.altu = h;
-    this.r.setPixelRatio(k);
-    this.r.setSize(w, h, false);
-    this.cima.width = w * k;
-    this.cima.height = h * k;
-    this.alvo.setSize(w * k, h * k);
-    this.pedir();
-  }
-  pedir() {
-    if (!this.pedido)
-      this.pedido = requestAnimationFrame((t) => {
-        this.pedido = 0;
-        const v = this.andando && (this.vida.vivo || this.lugar.vivo);
-        if (v) {
-          if (t - this.antesT < 30) {
-            this.pedir();
-            return;
-          }
-          this.u.uTempo.value += Math.min(0.1, (t - this.antesT) / 1000);
-          this.antesT = t;
-        }
-        this.desenhar();
-        if (v) this.pedir();
-      });
   }
   animar(v: boolean) {
     this.andando = v;
@@ -482,6 +379,28 @@ export class Motor {
     this.u.uNeve.value = mar ? 0 : r.cena.neve;
   }
   /** Altura do que se vê: o fundo, se o mapa está embaixo do mar; a tona da água, nos outros. */
+  protected pronta() {
+    return !!this.reg;
+  }
+  protected viva() {
+    return this.andando && (this.vida.vivo || this.lugar.vivo);
+  }
+  protected nivel(x: number, y: number) {
+    return this.solo(x, y) * (this.u.uY.value as number);
+  }
+  protected mira(x: number, y: number) {
+    return this.nivel(x, y) * 0.5;
+  }
+  protected faixa(): [number, number] {
+    const alto = 6000 * (this.u.uY.value as number);
+    return [alto, this.reg?.onde === 'mar' ? -alto : 0];
+  }
+  protected noite() {
+    return this.reg?.cena.noite ? 1 : 0;
+  }
+  protected engrossar(v: number) {
+    this.u.uTraco.value = v;
+  }
   private solo(x: number, y: number) {
     const h = this.t.em(x, y);
     return this.reg?.onde === 'mar' ? h : Math.max(0, h);
@@ -860,113 +779,6 @@ export class Motor {
   }
 
   // ---- câmera
-  enquadrar() {
-    const l = this.t.lado,
-      a = this.larg / this.altu;
-    Object.assign(this.cam, {
-      x: l / 2,
-      y: l / 2 + (this.cam.planta ? l * 0.02 : l * 0.05),
-      dist: l * (this.cam.planta ? 2.35 : 1.95) * Math.max(1, 1.25 / a),
-    });
-    this.pedir();
-  }
-  private camera(w: number, h: number): THREE.PerspectiveCamera | THREE.OrthographicCamera {
-    const { cam: c, t } = this,
-      a = w / h,
-      g = (c.rumo * Math.PI) / 180,
-      q = ((c.planta ? 89.99 : c.queda) * Math.PI) / 180,
-      y0 = c.planta ? 0 : this.solo(c.x, c.y) * this.u.uY.value * 0.5,
-      d = new THREE.Vector3(Math.sin(g) * Math.cos(q), Math.sin(q), Math.cos(g) * Math.cos(q)),
-      alvo = new THREE.Vector3(c.x, y0, c.y),
-      k = c.planta ? this.orto : this.persp,
-      dist = c.planta ? Math.max(60, t.lado * 2) : c.dist;
-    if (k instanceof THREE.OrthographicCamera) {
-      const m = c.dist * Math.tan(((FOV / 2) * Math.PI) / 180);
-      Object.assign(k, { left: -m * a, right: m * a, top: m, bottom: -m, near: 1, far: dist * 2 });
-    } else
-      Object.assign(k, { aspect: a, near: Math.max(0.05, dist * 0.03), far: dist + t.lado * 3 });
-    k.up.set(-Math.sin(g), 0, -Math.cos(g));
-    if (!c.planta) k.up.set(0, 1, 0);
-    k.position.copy(alvo).addScaledVector(d, dist);
-    k.lookAt(alvo);
-    k.updateProjectionMatrix();
-    k.updateMatrixWorld();
-    return k;
-  }
-  /** O ponto do mapa embaixo do cursor. */
-  tocar(px: number, py: number): Ponto | null {
-    const k = this.camera(this.larg, this.altu),
-      n = new THREE.Vector2((px / this.larg) * 2 - 1, 1 - (py / this.altu) * 2),
-      rc = new THREE.Raycaster();
-    rc.setFromCamera(n, k);
-    const { origin: o, direction: d } = rc.ray,
-      { t } = this,
-      y = this.u.uY.value,
-      l = t.lado,
-      teto = 6000 * y,
-      baixo = this.reg?.onde === 'mar' ? 6000 * y : 0;
-    if (d.y > -1e-4) return null;
-    const alto = (s: number) => o.y + d.y * s - this.solo(o.x + d.x * s, o.z + d.z * s) * y;
-    let a = Math.max(0, (o.y - teto) / -d.y);
-    const fim = (o.y + baixo) / -d.y,
-      n2 = 260;
-    let ant = a;
-    for (let i = 0; i <= n2; i++) {
-      const s = a + ((fim - a) * i) / n2,
-        x = o.x + d.x * s,
-        z = o.z + d.z * s;
-      if (alto(s) <= 1e-4 && x >= 0 && z >= 0 && x <= l && z <= l) {
-        let u = ant,
-          v = s;
-        for (let q = 0; q < 14; q++) {
-          const m = (u + v) / 2;
-          if (alto(m) > 0) u = m;
-          else v = m;
-        }
-        return { x: o.x + d.x * v, y: o.z + d.z * v };
-      }
-      ant = s;
-    }
-    return null;
-  }
-  /** Onde um ponto do mapa aparece na tela. */
-  naTela(
-    p: Ponto,
-    sobe = 0,
-    w = this.larg,
-    h = this.altu,
-    k: THREE.Camera = this.camera(w, h),
-  ): Ponto {
-    const v = new THREE.Vector3(p.x, this.solo(p.x, p.y) * this.u.uY.value + sobe, p.y).project(k);
-    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
-  }
-  mover(dx: number, dy: number) {
-    const { cam: c } = this,
-      k = (2 * c.dist * Math.tan(((FOV / 2) * Math.PI) / 180)) / this.altu,
-      g = (c.rumo * Math.PI) / 180,
-      f = c.planta ? 1 : 1 / Math.sin((c.queda * Math.PI) / 180),
-      u = -dx * k,
-      v = -dy * k * f,
-      l = this.t.lado;
-    c.x = Math.max(0, Math.min(l, c.x + u * Math.cos(g) + v * Math.sin(g)));
-    c.y = Math.max(0, Math.min(l, c.y - u * Math.sin(g) + v * Math.cos(g)));
-    this.pedir();
-  }
-  zoom(f: number, px: number, py: number) {
-    const a = this.tocar(px, py),
-      l = this.t.lado;
-    this.cam.dist = Math.max(l * 0.08, Math.min(l * 4, this.cam.dist * f));
-    if (a) {
-      const b = this.naTela(a);
-      this.mover(px - b.x, py - b.y);
-    }
-    this.pedir();
-  }
-  girar(g: number, q = 0) {
-    this.cam.rumo = (this.cam.rumo + g) % 360;
-    this.cam.queda = Math.max(18, Math.min(85, this.cam.queda + q));
-    this.pedir();
-  }
 
   /** Lugar ou linha embaixo do cursor. */
   achar(px: number, py: number): { tipo: 'marco' | 'linha'; id: string } | null {
@@ -1009,23 +821,7 @@ export class Motor {
   }
 
   // ---- quadro
-  private pintar(
-    k: THREE.Camera,
-    alvo: THREE.WebGLRenderTarget,
-    saida: THREE.WebGLRenderTarget | null,
-    parte: [number, number, number, number],
-  ) {
-    const { r, pos } = this;
-    r.setRenderTarget(alvo);
-    r.clear();
-    r.render(this.cena, k);
-    pos.uniforms.uImg.value = alvo.texture;
-    pos.uniforms.uPx.value.set(1 / alvo.width, 1 / alvo.height);
-    pos.uniforms.uParte.value.set(...parte);
-    r.setRenderTarget(saida);
-    r.render(this.quadro, this.camPos);
-  }
-  private ajustar(e: Extras) {
+  protected ajustar(e: Extras) {
     const g = this.reg!.grade,
       p = e.pincel;
     this.u.uGrade.value.set(
@@ -1034,41 +830,8 @@ export class Motor {
     );
     this.u.uPincel.value.set(p?.p.x ?? 0, p?.p.y ?? 0, p?.raio ?? 0, p ? 1 : 0);
   }
-  private olhar(w: number, h: number, esc = 1, foto = false) {
-    const { cam: c } = this,
-      y0 = this.solo(c.x, c.y) * (this.u.uY.value as number) * 0.5;
-    this.vida.olhar(
-      {
-        x: c.x,
-        y: y0,
-        z: c.y,
-        dist: c.dist,
-        mpx: ((2 * c.dist * Math.tan(((FOV / 2) * Math.PI) / 180)) / h) * esc,
-        vista: [w / esc, h / esc],
-        foto,
-      },
-      this.reg!.cena.noite ? 1 : 0,
-      this.luz,
-      this.sombra,
-    );
-  }
-  desenhar() {
-    if (!this.reg) return;
-    const k = this.camera(this.larg, this.altu);
-    this.ajustar(this.extras);
-    this.olhar(this.larg, this.altu);
-    this.pintar(k, this.alvo, null, [0, 0, 1, 1]);
-    const c = this.cima.getContext('2d')!,
-      e = this.cima.width / this.larg;
-    c.setTransform(e, 0, 0, e, 0, 0);
-    c.clearRect(0, 0, this.larg, this.altu);
-    this.escrever(c, k, this.larg, this.altu, 1, this.extras);
-    this.quadros++;
-    this.aoDesenhar?.();
-  }
-  private caixas: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
   /** Nomes, linha selecionada, traço em andamento e régua. */
-  private escrever(
+  protected escrever(
     c: CanvasRenderingContext2D,
     k: THREE.Camera,
     w: number,
@@ -1080,7 +843,7 @@ export class Motor {
       z = escala(r.lado),
       em = (p: Ponto, s = 0) => this.naTela(p, s, w, h, k),
       claro = r.cena.filtro === 'pergaminho',
-      caixas: typeof this.caixas = [];
+      caixas: Caixa[] = [];
     const texto = (
       t: string,
       x: number,
@@ -1165,7 +928,6 @@ export class Motor {
             cor: l.tipo === 'rio' && !claro ? '#d5eef6' : undefined,
           });
         }
-      if (k === this.persp || k === this.orto) if (u === 1) this.caixas = caixas;
     }
     const fio = (p: Ponto[], cor: string, larg: number, tr: number[] = []) => {
         c.beginPath();
@@ -1227,64 +989,7 @@ export class Motor {
       c.strokeStyle = '#ffc247';
       c.stroke();
     }
-  }
-  /** Imagem pronta. `inteiro`: o mapa todo visto de cima, sem margem; senão, a vista da tela. Feita em ladrilhos, para caber na memória da placa. */
-  fotografar(w: number, inteiro: boolean, e: Extras): HTMLCanvasElement {
-    const h = inteiro ? w : Math.round((w * this.altu) / this.larg),
-      guarda = { ...this.cam },
-      L = 1024;
-    if (inteiro)
-      Object.assign(this.cam, {
-        x: this.t.lado / 2,
-        y: this.t.lado / 2,
-        rumo: 0,
-        planta: true,
-        dist: this.t.lado / 2 / Math.tan(((FOV / 2) * Math.PI) / 180),
-      });
-    const s = document.createElement('canvas');
-    s.width = w;
-    s.height = h;
-    const c = s.getContext('2d')!,
-      alvo = new THREE.WebGLRenderTarget(L, L, { type: THREE.HalfFloatType, samples: 4 }),
-      fora = new THREE.WebGLRenderTarget(L, L),
-      dados = new Uint8Array(L * L * 4),
-      im = new ImageData(L, L);
-    try {
-      const k = this.camera(w, h),
-        esc = Math.max(1, inteiro ? w / 1100 : w / this.larg);
-      this.ajustar({ ...e, pincel: null });
-      this.olhar(w, h, esc, true);
-      this.vida.u.uVista.value.set(L / esc, L / esc);
-      this.u.uTraco.value = Math.max(1, (inteiro ? w / 1100 : w / this.larg) * 0.8);
-      for (let y = 0; y < h; y += L)
-        for (let x = 0; x < w; x += L) {
-          k.setViewOffset(w, h, x, y, L, L);
-          this.pintar(k, alvo, fora, [x / w, 1 - (y + L) / h, L / w, L / h]);
-          this.r.readRenderTargetPixels(fora, 0, 0, L, L, dados);
-          for (let j = 0; j < L; j++)
-            im.data.set(dados.subarray((L - 1 - j) * L * 4, (L - j) * L * 4), j * L * 4);
-          c.putImageData(im, x, y);
-        }
-      k.clearViewOffset();
-      const caixas = this.caixas;
-      this.escrever(
-        c,
-        this.camera(w, h),
-        w,
-        h,
-        Math.max(1.001, inteiro ? w / 1100 : w / this.larg),
-        { ...e, selecao: null, tracado: null },
-      );
-      this.caixas = caixas;
-    } finally {
-      this.cam = guarda;
-      this.u.uTraco.value = 1;
-      this.r.setRenderTarget(null);
-      alvo.dispose();
-      fora.dispose();
-      this.pedir();
-    }
-    return s;
+    return caixas;
   }
   pincelEm(p: Pincel, a: Ponto, alvo: number, antes: Float32Array) {
     return this.t.pintar(p, a.x, a.y, alvo, antes);

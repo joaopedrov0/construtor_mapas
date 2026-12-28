@@ -1,6 +1,7 @@
 /** Estado do editor de mundo. O papel fica fora do React: é grande e muda a cada quadro do pincel. */
 import { create } from 'zustand';
-import { baixar, guardarItem, lerItem } from '../correio';
+import { criarArquivo } from '../mapa/arquivo';
+import { criarHistoria, trocar, type Acoes, type Comum } from '../mapa/historia';
 import type { Ponto } from '../regiao/modelo';
 import { gerar, type Receita } from './gerador';
 import {
@@ -22,16 +23,7 @@ import {
 import type { Motor } from './motor';
 import { guardar as guardarTerreno } from '../regiao/terreno';
 import { recortar, pedaco } from './recorte';
-import {
-  guardar,
-  ler,
-  Papel,
-  TUDO,
-  type Area,
-  type Copia,
-  type Guardado,
-  type Operacao,
-} from './papel';
+import { guardar, ler, Papel, TUDO, type Area, type Copia, type Operacao } from './papel';
 export type Ferramenta =
   | 'selecionar'
   | 'regua'
@@ -44,12 +36,7 @@ export type Ferramenta =
   | 'grade'
   | 'exportar';
 export type Selecao = { tipo: 'marco' | 'linha'; id: string } | null;
-interface Passo {
-  r?: [Mundo, Mundo];
-  t?: { area: Area; antes: Copia; depois: Copia };
-}
-interface Estado {
-  r: Mundo;
+interface Estado extends Comum<Mundo, Area, Copia>, Acoes<Mundo, Area, Copia> {
   f: Ferramenta;
   op: Operacao;
   pincel: { raio: number; forca: number };
@@ -59,26 +46,10 @@ interface Estado {
   sel: Selecao;
   traco: Ponto[];
   /** ver o mundo como globo, sem editar */ globo: boolean;
-  antes: Passo[];
-  depois: Passo[];
-  pendente: boolean;
-  aviso: string;
-  carregando: string;
-  marca: { tag: string; t: number };
   por: (s: Partial<Omit<Estado, 'por'>>) => void;
-  mudar: (f: (r: Mundo) => Mundo, tag?: string) => void;
-  pintou: (area: Area, antes: Copia, r?: (r: Mundo) => Mundo) => void;
-  desfazer: () => void;
-  refazer: () => void;
-  abrir: (r: Mundo, c: Copia, pendente?: boolean) => void;
 }
 export const papel = new Papel();
 export const vista: { motor: Motor | null } = { motor: null };
-const LIMITE = 60,
-  zera = { tag: '', t: 0 };
-const aplicar = (p: Passo, i: 0 | 1) => {
-  if (p.t) papel.repor(p.t.area, i ? p.t.depois : p.t.antes);
-};
 export const usar = create<Estado>((set, get) => ({
   r: novoMundo(),
   f: 'selecionar',
@@ -95,93 +66,23 @@ export const usar = create<Estado>((set, get) => ({
   pendente: false,
   aviso: '',
   carregando: 'Carregando o mapa…',
-  marca: zera,
+  marca: { tag: '', t: 0 },
   por: (s) => set(s),
-  mudar: (f, tag = '') => {
-    const s = get(),
-      r = f(s.r),
-      agora = Date.now();
-    if (r === s.r) return;
-    const u = s.antes[s.antes.length - 1],
-      junta = tag && tag === s.marca.tag && agora - s.marca.t < 1200 && u?.r && !u.t;
-    set({
-      r,
-      antes: junta
-        ? [...s.antes.slice(0, -1), { r: [u.r![0], r] }]
-        : [...s.antes, { r: [s.r, r] as [Mundo, Mundo] }].slice(-LIMITE),
-      depois: [],
-      marca: { tag, t: agora },
-      pendente: true,
-    });
-  },
-  pintou: (area, antes, f) => {
-    const s = get(),
-      r = f ? f(s.r) : s.r;
-    set({
-      r,
-      antes: [
-        ...s.antes,
-        {
-          r: r === s.r ? undefined : ([s.r, r] as [Mundo, Mundo]),
-          t: { area, antes: papel.recorte(area, antes), depois: papel.recorte(area) },
-        },
-      ].slice(-LIMITE),
-      depois: [],
-      marca: zera,
-      pendente: true,
-    });
-  },
-  desfazer: () => {
-    const s = get(),
-      p = s.antes[s.antes.length - 1];
-    if (!p) return;
-    aplicar(p, 0);
-    set({
-      antes: s.antes.slice(0, -1),
-      depois: [p, ...s.depois],
-      r: p.r ? p.r[0] : s.r,
-      traco: [],
-      marca: zera,
-      pendente: true,
-    });
-    if (p.t) vista.motor?.papelMudou();
-    limpa();
-  },
-  refazer: () => {
-    const s = get(),
-      p = s.depois[0];
-    if (!p) return;
-    aplicar(p, 1);
-    set({
-      depois: s.depois.slice(1),
-      antes: [...s.antes, p],
-      r: p.r ? p.r[1] : s.r,
-      traco: [],
-      marca: zera,
-      pendente: true,
-    });
-    if (p.t) vista.motor?.papelMudou();
-    limpa();
-  },
-  abrir: (r, c, pendente = false) => {
-    const s = get(),
-      p: Passo = { r: [s.r, r], t: { area: TUDO, antes: papel.copia(), depois: c } };
-    aplicar(p, 1);
-    set({
-      r,
-      antes: s.carregando ? [] : [...s.antes, p].slice(-LIMITE),
-      depois: [],
-      sel: null,
-      traco: [],
-      pendente,
-      f: 'selecionar',
-      pais: r.paises[0]?.n ?? 0,
-      marca: zera,
-    });
-    vista.motor?.mostrar(r);
-    vista.motor?.papelMudou();
-    vista.motor?.enquadrar();
-  },
+  ...criarHistoria<Mundo, Area, Copia>(get, set, {
+    campo: papel,
+    tudo: TUDO,
+    limite: 60,
+    redesenhar: () => vista.motor?.papelMudou(),
+    mostrar: (r) => {
+      vista.motor?.mostrar(r);
+      vista.motor?.papelMudou();
+      vista.motor?.enquadrar();
+    },
+    limpar: () => {
+      limpa();
+    },
+    aoAbrir: (r) => ({ sel: null, f: 'selecionar', pais: r.paises[0]?.n ?? 0 }),
+  }),
 }));
 function limpa() {
   const { sel, r, pais } = usar.getState();
@@ -192,19 +93,9 @@ function limpa() {
 
 export const muda = {
   marco: (id: string, d: Partial<Marco>, tag = '') =>
-    usar
-      .getState()
-      .mudar(
-        (r) => ({ ...r, marcos: r.marcos.map((m) => (m.id === id ? { ...m, ...d } : m)) }),
-        tag && tag + id,
-      ),
+    usar.getState().mudar((r) => ({ ...r, marcos: trocar(r.marcos, id, d) }), tag && tag + id),
   linha: (id: string, d: Partial<Linha>, tag = '') =>
-    usar
-      .getState()
-      .mudar(
-        (r) => ({ ...r, linhas: r.linhas.map((m) => (m.id === id ? { ...m, ...d } : m)) }),
-        tag && tag + id,
-      ),
+    usar.getState().mudar((r) => ({ ...r, linhas: trocar(r.linhas, id, d) }), tag && tag + id),
   pais: (n: number, d: Partial<Pais>, tag = '') =>
     usar
       .getState()
@@ -379,79 +270,17 @@ export async function criarRegiao(id: string) {
   }
 }
 
-const limpo = (n: string) =>
-  n
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w-]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'mundo';
-export const nomeArquivo = () => limpo(usar.getState().r.nome);
-export async function salvar() {
-  const { r } = usar.getState(),
-    g = await guardar(papel.copia());
-  baixar(
-    new Blob([JSON.stringify({ ...r, papel: g })], { type: 'application/json' }),
-    `${limpo(r.nome)}.mundo.json`,
-  );
-  if (usar.getState().r === r) usar.setState({ pendente: false });
-  await gravar();
-}
-export async function abrirArquivo(f?: File) {
-  if (!f) return;
-  try {
-    const d = JSON.parse(await f.text()) as Mundo & { papel: Guardado },
-      r = validar(d);
-    usar.getState().abrir(r, await ler(d.papel));
-  } catch (e) {
-    usar.getState().por({
-      aviso:
-        e instanceof SyntaxError
-          ? 'Este arquivo não é um mapa do Construtor.'
-          : (e as Error).message,
-    });
-  }
-}
-interface Salvo {
-  r: Mundo;
-  c: Copia;
-  pendente: boolean;
-}
-let relogio = 0,
-  falhou = false;
-const gravar = async () => {
-  clearTimeout(relogio);
-  const { r, pendente } = usar.getState();
-  try {
-    await guardarItem('mundo', { r, c: papel.copia(), pendente } satisfies Salvo);
-    falhou = false;
-  } catch {
-    if (!falhou)
-      usar.setState({ aviso: 'O navegador não conseguiu salvar automaticamente. Use “Salvar”.' });
-    falhou = true;
-  }
-};
 export const EXEMPLO: Receita = { semente: 12, terra: 0.36, blocos: 2, paises: 8 };
-export async function comecar() {
-  let s: Salvo | undefined;
-  try {
-    s = await lerItem<Salvo>('mundo');
-    if (s) usar.getState().abrir(validar(s.r), s.c, s.pendente);
-  } catch (e) {
-    console.warn('Mundo salvo ilegível; abrindo o exemplo.', e);
-    s = undefined;
-  }
-  if (!s) {
+export const { nomeArquivo, salvar, abrirArquivo, comecar } = criarArquivo({
+  usar,
+  campo: papel,
+  tipo: 'mundo',
+  chave: 'mundo',
+  parte: 'papel',
+  guardar,
+  ler,
+  validar,
+  exemplo: () => {
     sortear(EXEMPLO);
-    usar.setState({ pendente: false });
-  }
-  usar.setState({ carregando: '', antes: [] });
-  usar.subscribe((a, b) => {
-    if (a.antes !== b.antes || a.r !== b.r || a.pendente !== b.pendente) {
-      clearTimeout(relogio);
-      relogio = window.setTimeout(gravar, 700);
-    }
-  });
-  addEventListener('visibilitychange', () => {
-    if (document.hidden) gravar();
-  });
-}
+  },
+});

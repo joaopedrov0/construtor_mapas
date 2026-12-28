@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
 import { comprimento } from '../regiao/modelo';
-import { aoTrecho, TUDO, type Area, type Copia } from './chao';
 import { RAIO } from './casario';
 import {
   apagarCasa,
@@ -15,359 +13,266 @@ import {
   tirar,
   usar,
   vista,
+  type Ferramenta,
 } from './estado';
-import { caminhada, traco, type Marco, type Ponto, type TipoVia } from './modelo';
+import { caminhada, traco, type Ponto, type TipoVia, type Via } from './modelo';
 import { Motor } from './motor';
-const unir = (a: Area | null, b: Area): Area =>
-  a
-    ? {
-        x0: Math.min(a.x0, b.x0),
-        y0: Math.min(a.y0, b.y0),
-        x1: Math.max(a.x1, b.x1),
-        y1: Math.max(a.y1, b.y1),
-      }
-    : b;
+import {
+  aoLongo,
+  arrastar,
+  comPonto,
+  dentro,
+  emTraco,
+  maisPerto,
+  naLinha,
+  ouvir,
+  pintar,
+  pontoEm,
+  type Gesto,
+  type Mouse,
+} from '../mapa/gestos';
+import { acompanhar, Palco } from '../mapa/Palco';
+
+/** Rio encosta em rio, muralha em muralha, e o resto entre si. */
+const familia = (t: TipoVia) => (t === 'rio' || t === 'muralha' ? t : 'rua');
 /** Encosta a ponta de um traço na via mais próxima do mesmo tipo de coisa. */
 export function ima(p: Ponto, tipo: TipoVia): Ponto {
-  let m = 9,
-    r = p;
-  for (const v of usar.getState().r.vias) {
-    if (
-      tipo === 'rio'
-        ? v.tipo !== 'rio'
-        : tipo === 'muralha'
-          ? v.tipo !== 'muralha'
-          : v.tipo === 'rio' || v.tipo === 'muralha'
-    )
-      continue;
-    const t = traco(v);
-    for (let i = 1; i < t.length; i++) {
-      const a = t[i - 1],
-        b = t[i],
-        d = aoTrecho(p.x, p.y, a, b);
-      if (d < m) {
-        m = d;
-        const dx = b.x - a.x,
-          dy = b.y - a.y,
-          s = Math.max(
-            0,
-            Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
-          );
-        r = { x: a.x + dx * s, y: a.y + dy * s };
-      }
-    }
+  const pontos = usar
+    .getState()
+    .r.vias.filter((v) => familia(v.tipo) === familia(tipo))
+    .map((v) => naLinha(p, traco(v)));
+  return maisPerto(p, pontos, 9) ?? p;
+}
+
+interface Toque {
+  m: Motor;
+  s: ReturnType<typeof usar.getState>;
+  p: Ponto;
+  x: number;
+  y: number;
+}
+const CONTINUAS = ['subir', 'descer', 'suavizar'];
+function comPincel({ m, s, p }: Toque): Gesto | undefined {
+  if (s.op === 'bairro' && !s.bairro) {
+    s.por({ aviso: 'Escolha um tipo de bairro antes de pintar.' });
+    return;
   }
-  return r;
+  const antes = chao.copia(),
+    alvo = chao.em(p.x, p.y, chao.h);
+  return pintar({
+    p,
+    passo: () => usar.getState().pincel.raio * 0.25,
+    carimbar: (q) => {
+      const { op, pincel, bairro } = usar.getState();
+      return chao.pintar({ op, ...pincel, bairro }, q.x, q.y, alvo);
+    },
+    mudou: () => {
+      m.chaoMudou(false);
+    },
+    repete: CONTINUAS.includes(s.op) ? 60 : undefined,
+    fim: (area) => {
+      usar.getState().pintou(area, antes);
+      m.chaoMudou();
+    },
+  });
 }
-type Gesto =
-  | { tipo: 'mover' | 'girar'; x: number; y: number }
-  | { tipo: 'pintar'; antes: Copia; area: Area | null; alvo: number; ult: Ponto; relogio: number }
-  | { tipo: 'estragar'; id: string; ult: Ponto }
-  | { tipo: 'arrastar'; m: Marco; de: Ponto; andou: boolean }
-  | {
-      tipo: 'ponto';
-      id: string;
-      i: number;
-      /** do cursor no chão até o ponto, que pode estar no alto de uma ponte */ dx: number;
-      dy: number;
-    };
-export function Tela() {
-  const gl = useRef<HTMLCanvasElement>(null),
-    cima = useRef<HTMLCanvasElement>(null),
-    cursor = useRef<Ponto | null>(null),
-    noAlto = useRef<Ponto | null>(null),
-    gesto = useRef<Gesto | null>(null);
-  useEffect(() => {
-    const m = (vista.motor = new Motor(gl.current!, cima.current!, chao));
-    Object.assign(window, { motorCidade: m, usarCidade: usar, chao, sortearCidade: sortear });
-    m.aoErguer = (erguendo) => usar.setState({ erguendo });
-    const extras = () => {
-      const s = usar.getState(),
-        p = cursor.current,
-        pts = s.traco.length
-          ? [
-              ...s.traco,
-              ...(p && !gesto.current
-                ? [s.f === 'via' ? (noAlto.current ?? ima(p, s.via)) : p]
-                : []),
-            ]
-          : [],
-        pinta = s.f === 'pincel',
-        nele = pinta && (s.op === 'bairro' || s.op === 'semBairro');
-      m.extras = {
-        selecao: s.sel?.tipo === 'bairro' ? null : s.sel?.id,
-        alvo: s.sel?.tipo === 'bairro' ? +s.sel.id : nele && s.op === 'bairro' ? s.bairro : 0,
-        bairros: nele,
-        calor: s.calor,
-        gente: s.gente,
-        tracado: pts.length
-          ? {
-              pontos: pts,
-              ponte: s.f === 'via' && s.via === 'ponte',
-              regua: s.f === 'regua',
-              rotulo:
-                pts.length > 1
-                  ? caminhada(
-                      comprimento(s.f === 'regua' ? pts : traco({ pontos: pts })),
-                      s.r.passo,
-                    )
-                  : undefined,
-            }
-          : null,
-        pincel: (pinta || s.f === 'dano') && p ? { p, raio: s.pincel.raio } : null,
-      };
-      m.pedir();
-    };
-    const medir = () => {
-        const c = gl.current!;
-        m.medir(c.clientWidth, c.clientHeight);
-      },
-      ro = new ResizeObserver(medir);
-    ro.observe(gl.current!);
-    medir();
-    let r0 = usar.getState().r;
-    m.mostrar(r0);
-    const solta = usar.subscribe((s, a) => {
-      if (s.r !== r0) m.mostrar((r0 = s.r));
-      if (s.planta !== a.planta) {
-        m.cam.planta = s.planta;
-        m.pedir();
-      }
-      if (s.andando !== a.andando || s.gente !== a.gente) m.animar(s.andando && s.gente, s.andando);
-      if (
-        s.r !== a.r ||
-        s.sel !== a.sel ||
-        s.traco !== a.traco ||
-        s.f !== a.f ||
-        s.op !== a.op ||
-        s.bairro !== a.bairro ||
-        s.pincel !== a.pincel ||
-        s.calor !== a.calor ||
-        s.gente !== a.gente
-      )
-        extras();
-    });
-    comecar().then(() => {
-      m.enquadrar();
-      const s = usar.getState();
-      m.animar(s.andando && s.gente, s.andando);
-    });
-    let ant = 0,
-      dia = 0;
-    const correr = (t: number) => {
-      dia = requestAnimationFrame(correr);
-      const s = usar.getState();
-      if (s.correndo && ant) porHora(s.r.hora + Math.min(0.1, (t - ant) / 1000) * 1.2);
-      ant = t;
-    };
-    dia = requestAnimationFrame(correr);
-    const c = gl.current!,
-      onde = (e: MouseEvent): [number, number] => {
-        const b = c.getBoundingClientRect();
-        return [e.clientX - b.left, e.clientY - b.top];
-      },
-      carimbar = (g: Extract<Gesto, { tipo: 'pintar' }>, p: Ponto) => {
-        const s = usar.getState();
-        g.area = unir(
-          g.area,
-          chao.pintar({ op: s.op, ...s.pincel, bairro: s.bairro }, p.x, p.y, g.alvo),
-        );
-      };
-    const baixa = (e: PointerEvent) => {
-      const s = usar.getState(),
-        [x, y] = onde(e);
-      if (s.carregando || gesto.current) return;
-      (document.activeElement as HTMLElement | null)?.blur?.();
-      c.setPointerCapture(e.pointerId);
-      if (e.button) {
-        gesto.current = {
-          tipo: e.shiftKey || e.button === 1 ? 'girar' : 'mover',
-          x: e.clientX,
-          y: e.clientY,
-        };
-        return;
-      }
-      const p = m.tocar(x, y);
-      if (s.f === 'pincel' && p) {
-        if (s.op === 'bairro' && !s.bairro) {
-          s.por({ aviso: 'Escolha um tipo de bairro antes de pintar.' });
-          return;
-        }
-        const g: Gesto = {
-          tipo: 'pintar',
-          antes: chao.copia(),
-          area: null,
-          alvo: chao.em(p.x, p.y, chao.h),
-          ult: p,
-          relogio: 0,
-        };
-        gesto.current = g;
-        carimbar(g, p);
-        m.chaoMudou(false);
-        if (['subir', 'descer', 'suavizar'].includes(s.op))
-          g.relogio = window.setInterval(() => {
-            carimbar(g, g.ult);
-            m.chaoMudou(false);
-          }, 60);
-      } else if (s.f === 'dano' && p) {
-        gesto.current = { tipo: 'estragar', id: 'dano' + Date.now(), ult: p };
-        estragar([p], gesto.current.id);
-      } else if (s.f === 'via' && p) {
-        const q = (s.via === 'ponte' && m.naPonte(x, y)) || ima(p, s.via),
-          u = s.traco[s.traco.length - 1];
-        if (!u || Math.hypot(u.x - q.x, u.y - q.y) > 1) s.por({ traco: [...s.traco, q] });
-      } else if (s.f === 'regua' && p) s.por({ traco: [...s.traco, p] });
-      else if (s.f === 'marco' && p) {
-        const q = s.r.marcos.find(
-          (k) =>
-            k.tipo !== 'area' &&
-            Math.hypot(k.x - p.x, k.y - p.y) < RAIO[k.tipo] * (k.tamanho ?? 1) * 0.7,
-        );
-        if (q) s.por({ sel: { tipo: 'marco', id: q.id } });
-        else colocar(p);
-      } else if (s.f === 'apagar') {
-        const a = m.achar(x, y);
-        if (a?.tipo === 'marco' || a?.tipo === 'via')
-          tirar(a as { tipo: 'marco' | 'via'; id: string });
-        else if (p) apagarCasa(p);
-      } else {
-        const l = s.sel?.tipo === 'via' ? s.r.vias.find((q) => q.id === s.sel!.id) : null,
-          i = l
-            ? l.pontos.findIndex((q) => {
-                const t = m.naTela(q, m.subida(l, q));
-                return Math.hypot(t.x - x, t.y - y) < 11;
-              })
-            : -1;
-        if (l && i >= 0) {
-          const q = l.pontos[i],
-            alto = l.tipo === 'ponte' && p;
-          gesto.current = {
-            tipo: 'ponto',
-            id: l.id,
-            i,
-            dx: alto ? q.x - p.x : 0,
-            dy: alto ? q.y - p.y : 0,
-          };
-          return;
-        }
-        const a = m.achar(x, y);
-        s.por({ sel: a?.tipo === 'casa' ? null : (a as typeof s.sel) });
-        const q = a?.tipo === 'marco' && s.r.marcos.find((k) => k.id === a.id);
-        if (q && p) gesto.current = { tipo: 'arrastar', m: q, de: p, andou: false };
-      }
-    };
-    const move = (e: PointerEvent) => {
-      const g = gesto.current,
-        [x, y] = onde(e);
-      if (g?.tipo === 'mover') {
-        m.mover(e.clientX - g.x, e.clientY - g.y);
-        g.x = e.clientX;
-        g.y = e.clientY;
-        return;
-      }
-      if (g?.tipo === 'girar') {
-        m.girar(-(e.clientX - g.x) * 0.35, usar.getState().planta ? 0 : (e.clientY - g.y) * 0.25);
-        g.x = e.clientX;
-        g.y = e.clientY;
-        usar.setState({ rumo: m.cam.rumo });
-        return;
-      }
-      const p = (cursor.current = m.tocar(x, y)),
-        s = usar.getState(),
-        f = (v: number) => Math.max(0, Math.min(chao.lado, v));
-      noAlto.current = s.f === 'via' && s.via === 'ponte' ? m.naPonte(x, y) : null;
-      if (g?.tipo === 'pintar' && p) {
-        const d = Math.hypot(p.x - g.ult.x, p.y - g.ult.y),
-          k = s.pincel.raio * 0.25;
-        if (d >= k) {
-          const n = Math.min(24, Math.floor(d / k));
-          for (let i = 1; i <= n; i++)
-            carimbar(g, {
-              x: g.ult.x + ((p.x - g.ult.x) * i) / n,
-              y: g.ult.y + ((p.y - g.ult.y) * i) / n,
-            });
-          g.ult = p;
-          m.chaoMudou(false);
-        }
-      } else if (g?.tipo === 'estragar' && p) {
-        const d = Math.hypot(p.x - g.ult.x, p.y - g.ult.y),
-          k = s.pincel.raio * 0.5,
-          n = Math.min(24, Math.floor(d / k));
-        if (n) {
-          estragar(
-            Array.from({ length: n }, (_, i) => ({
-              x: g.ult.x + ((p.x - g.ult.x) * (i + 1)) / n,
-              y: g.ult.y + ((p.y - g.ult.y) * (i + 1)) / n,
-            })),
-            g.id,
-          );
-          g.ult = p;
-        }
-      } else if (g?.tipo === 'arrastar' && p) {
-        const dx = p.x - g.de.x,
-          dy = p.y - g.de.y;
-        if (!g.andou && Math.hypot(dx, dy) < 0.003 * chao.lado) return;
-        g.andou = true;
-        muda.marco(g.m.id, { x: f(g.m.x + dx), y: f(g.m.y + dy) }, 'arrasta');
-      } else if (g?.tipo === 'ponto' && p) {
-        const l = s.r.vias.find((q) => q.id === g.id)!,
-          u = g.i === 0 || g.i === l.pontos.length - 1,
-          preso = u && l.tipo === 'ponte' ? m.naPonte(x, y, l.id) : null;
-        muda.via(
-          g.id,
-          {
-            pontos: l.pontos.map((q, i) =>
-              i === g.i ? (preso ?? { x: f(p.x + g.dx), y: f(p.y + g.dy) }) : q,
-            ),
-          },
-          'ponto' + g.i + (u ? 'u' : ''),
-        );
-      }
-      if (s.f === 'pincel' || s.f === 'dano' || s.traco.length) extras();
-      if (!g)
-        c.style.cursor =
-          s.f === 'selecionar' ? (m.achar(x, y) ? 'pointer' : 'default') : 'crosshair';
-    };
-    const sobe = (e: PointerEvent) => {
-        const g = gesto.current;
-        gesto.current = null;
-        if (c.hasPointerCapture(e.pointerId)) c.releasePointerCapture(e.pointerId);
-        if (g?.tipo === 'pintar') {
-          clearInterval(g.relogio);
-          usar.getState().pintou(g.area ?? TUDO, g.antes);
-          m.chaoMudou();
-        }
-      },
-      sai = () => {
-        if (gesto.current?.tipo === 'pintar') return;
-        cursor.current = null;
-        extras();
-      },
-      roda = (e: WheelEvent) => {
-        e.preventDefault();
-        m.zoom(Math.exp(e.deltaY * 0.0011), ...onde(e));
-      },
-      menu = (e: Event) => e.preventDefault();
-    c.addEventListener('pointerdown', baixa);
-    c.addEventListener('pointermove', move);
-    c.addEventListener('pointerup', sobe);
-    c.addEventListener('pointercancel', sobe);
-    c.addEventListener('pointerleave', sai);
-    c.addEventListener('wheel', roda, { passive: false });
-    c.addEventListener('dblclick', concluirVia);
-    c.addEventListener('contextmenu', menu);
-    return () => {
-      cancelAnimationFrame(dia);
-      solta();
-      ro.disconnect();
-      m.descartar();
-      vista.motor = null;
-    };
-  }, []);
-  return (
-    <div className="palco">
-      <canvas ref={gl} aria-label="Mapa da cidade" style={{ touchAction: 'none' }} />
-      <canvas ref={cima} className="cima" aria-hidden="true" style={{ pointerEvents: 'none' }} />
-    </div>
+/** Um arrasto inteiro de destruição é um passo só do desfazer. */
+function comDano({ p }: Toque): Gesto {
+  const id = `dano${String(Date.now())}`;
+  estragar([p], id);
+  const passo = () => usar.getState().pincel.raio * 0.5;
+  return aoLongo(p, passo, (l) => {
+    estragar(l, id);
+  });
+}
+function comVia({ m, s, p, x, y }: Toque): undefined {
+  const q = (s.via === 'ponte' && m.naPonte(x, y)) || ima(p, s.via),
+    u = s.traco.at(-1);
+  if (!u || Math.hypot(u.x - q.x, u.y - q.y) > 1) s.por({ traco: [...s.traco, q] });
+}
+function comMarco({ s, p }: Toque): undefined {
+  const q = s.r.marcos.find(
+    (k) =>
+      k.tipo !== 'area' && Math.hypot(k.x - p.x, k.y - p.y) < RAIO[k.tipo] * (k.tamanho ?? 1) * 0.7,
   );
+  if (q) s.por({ sel: { tipo: 'marco', id: q.id } });
+  else colocar(p);
 }
+function comRegua({ s, p }: Toque): undefined {
+  s.por({ traco: [...s.traco, p] });
+}
+function apagar(m: Motor, p: Ponto | null, x: number, y: number) {
+  const a = m.achar(x, y);
+  if (a?.tipo === 'marco' || a?.tipo === 'via') tirar({ tipo: a.tipo, id: a.id });
+  else if (p) apagarCasa(p);
+}
+/** Puxa um ponto da via. Em pontes, ele pode estar no alto, longe do chão embaixo do mouse. */
+function puxarPonto(m: Motor, l: Via, i: number, p: Ponto | null): Gesto {
+  const q = l.pontos[i],
+    alto = l.tipo === 'ponte' && p,
+    dx = alto ? q.x - p.x : 0,
+    dy = alto ? q.y - p.y : 0;
+  return {
+    mover: (d, x, y) => {
+      const v = usar.getState().r.vias.find((k) => k.id === l.id);
+      if (!v) return;
+      const ponta = i === 0 || i === v.pontos.length - 1,
+        preso = ponta && v.tipo === 'ponte' ? m.naPonte(x, y, v.id) : null,
+        novo = preso ?? dentro({ x: d.x + dx, y: d.y + dy }, { x: chao.lado, y: chao.lado });
+      const pontos = comPonto(v.pontos, i, novo);
+      muda.via(l.id, { pontos }, `ponto${String(i)}${ponta ? 'u' : ''}`);
+    },
+  };
+}
+/** O ponto da via selecionada que está embaixo do mouse. */
+function pontoDaVia(m: Motor, p: Ponto | null, x: number, y: number): Gesto | undefined {
+  const { r, sel } = usar.getState(),
+    l = sel?.tipo === 'via' && r.vias.find((q) => q.id === sel.id);
+  if (!l) return;
+  const i = pontoEm(l.pontos, (q) => m.naTela(q, m.subida(l, q)), x, y);
+  return i < 0 ? undefined : puxarPonto(m, l, i, p);
+}
+function selecionar(m: Motor, p: Ponto | null, x: number, y: number): Gesto | undefined {
+  const g = pontoDaVia(m, p, x, y);
+  if (g) return g;
+  const { r, por } = usar.getState(),
+    a = m.achar(x, y);
+  por({ sel: a && a.tipo !== 'casa' ? { tipo: a.tipo, id: a.id } : null });
+  const q = a?.tipo === 'marco' && r.marcos.find((k) => k.id === a.id);
+  if (!q || !p) return;
+  const { lado } = chao;
+  return arrastar(p, q, 0.003 * lado, { x: lado, y: lado }, (d) => {
+    muda.marco(q.id, d, 'arrasta');
+  });
+}
+const FERRAMENTAS: Partial<Record<Ferramenta, (t: Toque) => Gesto | undefined>> = {
+  pincel: comPincel,
+  dano: comDano,
+  via: comVia,
+  marco: comMarco,
+  regua: comRegua,
+};
+function apertar(m: Motor, p: Ponto | null, x: number, y: number): Gesto | undefined {
+  const s = usar.getState(),
+    f = FERRAMENTAS[s.f];
+  if (f) return p ? f({ m, s, p, x, y }) : undefined;
+  if (s.f !== 'apagar') return selecionar(m, p, x, y);
+  apagar(m, p, x, y);
+}
+
+type Estado = Toque['s'];
+/** `noAlto`: ponto no tabuleiro de uma ponte, embaixo do mouse. */
+function tracoEm(s: Estado, mouse: Mouse, noAlto: Ponto | null) {
+  const regua = s.f === 'regua',
+    naVia = s.f === 'via',
+    pontos = emTraco(s.traco, mouse, (p) => (naVia ? (noAlto ?? ima(p, s.via)) : p));
+  if (!pontos.length) return null;
+  const medida = () => comprimento(regua ? pontos : traco({ pontos }));
+  return {
+    pontos,
+    ponte: naVia && s.via === 'ponte',
+    regua,
+    rotulo: pontos.length > 1 ? caminhada(medida(), s.r.passo) : undefined,
+  };
+}
+/** Bairro em destaque: o selecionado ou o que está sendo pintado. */
+function bairroAlvo(s: Estado) {
+  if (s.sel?.tipo === 'bairro') return +s.sel.id;
+  return s.f === 'pincel' && s.op === 'bairro' ? s.bairro : 0;
+}
+/** Seleção, bairros, traço em andamento e pincel, por cima do mapa. */
+function marcas(m: Motor, mouse: Mouse, noAlto: Ponto | null) {
+  const s = usar.getState(),
+    pinta = s.f === 'pincel';
+  m.extras = {
+    selecao: s.sel?.tipo === 'bairro' ? null : s.sel?.id,
+    alvo: bairroAlvo(s),
+    bairros: pinta && (s.op === 'bairro' || s.op === 'semBairro'),
+    calor: s.calor,
+    gente: s.gente,
+    tracado: tracoEm(s, mouse, noAlto),
+    pincel: (pinta || s.f === 'dano') && mouse.p ? { p: mouse.p, raio: s.pincel.raio } : null,
+  };
+  m.pedir();
+}
+const VISIVEL = ['r', 'sel', 'traco', 'f', 'op', 'bairro', 'pincel', 'calor', 'gente'] as const;
+/** Leva as mudanças do estado para a cena. */
+function seguirEstado(m: Motor, extras: () => void) {
+  let { r } = usar.getState();
+  m.mostrar(r);
+  return usar.subscribe((s, a) => {
+    if (s.r !== r) m.mostrar((r = s.r));
+    if (s.planta !== a.planta) {
+      m.cam.planta = s.planta;
+      m.pedir();
+    }
+    if (s.andando !== a.andando || s.gente !== a.gente) m.animar(s.andando && s.gente, s.andando);
+    if (VISIVEL.some((k) => s[k] !== a[k])) extras();
+  });
+}
+/** O dia passando, quando ligado: pouco mais de uma hora por segundo. */
+function correrODia() {
+  let antes = 0,
+    quadro = 0;
+  const correr = (t: number) => {
+    quadro = requestAnimationFrame(correr);
+    const s = usar.getState();
+    if (s.correndo && antes) porHora(s.r.hora + Math.min(0.1, (t - antes) / 1000) * 1.2);
+    antes = t;
+  };
+  quadro = requestAnimationFrame(correr);
+  return () => {
+    cancelAnimationFrame(quadro);
+  };
+}
+function ligar(gl: HTMLCanvasElement, cima: HTMLCanvasElement) {
+  const m = new Motor(gl, cima, chao),
+    mouse: Mouse = { p: null, gesto: null };
+  let noAlto: Ponto | null = null;
+  vista.motor = m;
+  Object.assign(window, { motorCidade: m, usarCidade: usar, chao, sortearCidade: sortear });
+  m.aoErguer = (erguendo) => {
+    usar.setState({ erguendo });
+  };
+  const extras = () => {
+    marcas(m, mouse, noAlto);
+  };
+  const solta = [acompanhar(gl, m), seguirEstado(m, extras), correrODia()];
+  void comecar().then(() => {
+    const s = usar.getState();
+    m.enquadrar();
+    m.animar(s.andando && s.gente, s.andando);
+  });
+  ouvir(gl, {
+    motor: m,
+    mouse,
+    ocupada: () => !!usar.getState().carregando,
+    girar: (dx, dy) => {
+      m.girar(-dx * 0.35, usar.getState().planta ? 0 : dy * 0.25);
+      usar.setState({ rumo: m.cam.rumo });
+    },
+    apertar: (p, x, y) => apertar(m, p, x, y),
+    passar: (x, y) => {
+      const s = usar.getState();
+      noAlto = s.f === 'via' && s.via === 'ponte' ? m.naPonte(x, y) : null;
+    },
+    seguir: () => {
+      const s = usar.getState();
+      if (s.f === 'pincel' || s.f === 'dano' || s.traco.length) extras();
+    },
+    sair: extras,
+    estilo: (x, y) => {
+      if (usar.getState().f !== 'selecionar') return 'crosshair';
+      return m.achar(x, y) ? 'pointer' : 'default';
+    },
+    duplo: concluirVia,
+  });
+  return () => {
+    solta.forEach((f) => {
+      f();
+    });
+    m.descartar();
+    vista.motor = null;
+  };
+}
+export const Tela = () => <Palco rotulo="Mapa da cidade" ligar={ligar} />;

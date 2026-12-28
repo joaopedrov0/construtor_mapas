@@ -1,7 +1,6 @@
 /** Desenha a cidade: chão, água, casas, lugares, gente e luz da hora; nomes e traços vão em uma tela 2D por cima. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { POS_F, POS_V } from '../regiao/sombreado';
 import { MOV, movimentar, noTabuleiro, RAIO, type Casa, type Obra } from './casario';
 import { aoTrecho, N, type Chao } from './chao';
 import { DANO, pintarDanos } from './danos';
@@ -44,6 +43,7 @@ import {
   LADO_F,
   VERT_CHAO,
 } from './sombreado';
+import { Maquete, materialDe, texturaDe, type Caixa, type ExtrasComuns } from '../mapa/Maquete';
 const TEX = import.meta.glob(
   '../../conjuntos/Realista/materiais/{rocha,grama,terra,calcamento}.jpg',
   { eager: true, query: '?url', import: 'default' },
@@ -51,19 +51,10 @@ const TEX = import.meta.glob(
 const TRACOS = 4096,
   LUZES = 1024,
   PONTE = 1024,
-  FOV = 32,
   ANIS = 8,
   FONTE = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
   rad = Math.PI / 180;
-export interface Camera {
-  x: number;
-  y: number;
-  dist: number;
-  rumo: number;
-  queda: number;
-  planta: boolean;
-}
-export interface Extras {
+export interface Extras extends ExtrasComuns {
   selecao?: string | null;
   alvo?: number;
   bairros?: boolean;
@@ -144,19 +135,9 @@ function tetoCurvo(): THREE.BufferGeometry {
   return g;
 }
 
-export class Motor {
-  r: THREE.WebGLRenderer;
-  cena = new THREE.Scene();
-  cam: Camera = { x: 600, y: 600, dist: 1800, rumo: 0, queda: 50, planta: false };
-  extras: Extras = {};
-  larg = 1;
-  altu = 1;
-  quadros = 0;
-  aoDesenhar: (() => void) | null = null;
+export class Motor extends Maquete<Extras> {
   obra: Obra | null = null;
   /** avisa quando as casas ficam prontas */ aoErguer: ((ocupado: boolean) => void) | null = null;
-  private persp = new THREE.PerspectiveCamera(FOV, 1, 1, 9000);
-  private orto = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 9000);
   private sol = new THREE.DirectionalLight('#fff1d8', 3.2);
   private ceu = new THREE.HemisphereLight('#cfe0f2', '#6d6552', 1.3);
   private u: Record<string, THREE.IUniform>;
@@ -178,19 +159,13 @@ export class Motor {
     { m: Marco; malha: THREE.Mesh | null; ori: boolean; tons?: Tons; fora: boolean }
   >();
   private matPeca: THREE.MeshStandardMaterial;
-  private alvo = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
-  private pos: THREE.ShaderMaterial;
-  private quadro: THREE.Mesh;
-  private camPos = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private c: Cidade | null = null;
-  private pedido = 0;
   private obreiro: Worker;
   private vez = 0;
   private ocupado = false;
   private sujo = false;
   private espera = 0;
   private anima = false;
-  private antesT = 0;
   private centros: { n: number; x: number; y: number }[] = [];
   vida: Cenario;
   ruina: Ruina;
@@ -201,56 +176,44 @@ export class Motor {
   private copas: THREE.BufferGeometry[] = [];
   private corais: THREE.BufferGeometry[] | null = null;
   private andando = false;
-  private sombra: [number, number] = [0, 0];
-  private luz = new THREE.Color(1, 1, 1);
 
   constructor(
     tela: HTMLCanvasElement,
-    private cima: HTMLCanvasElement,
+    cima: HTMLCanvasElement,
     public t: Chao,
   ) {
-    const r = (this.r = new THREE.WebGLRenderer({
-      canvas: tela,
-      antialias: false,
-      powerPreference: 'high-performance',
-    }));
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    r.shadowMap.autoUpdate = false;
-    r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    r.setClearColor(0, 0);
+    super(
+      tela,
+      cima,
+      t,
+      { x: 600, y: 600, dist: 1800, rumo: 0, queda: 50, planta: false },
+      {
+        enquadra: [2.1, 1.62],
+        perto: [1, 0.04],
+        planta: [10, 1200],
+        minimo: () => 70,
+        quedaMinima: 14,
+      },
+    );
     this.tela2.width = this.tela2.height = TRACOS;
     this.telaL.width = this.telaL.height = LUZES;
     this.tr = new THREE.CanvasTexture(this.tela2);
     this.tr.anisotropy = ANIS;
     this.tl = new THREE.CanvasTexture(this.telaL);
-    const dado = (
-        d: Uint8Array | Float32Array,
-        n: number,
-        f: THREE.PixelFormat,
-        tp: THREE.TextureDataType,
-        l: THREE.MagnificationTextureFilter,
-      ) => {
-        const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, n, n, f, tp);
-        x.magFilter = x.minFilter = l;
-        x.unpackAlignment = 1;
-        x.needsUpdate = true;
-        return x;
-      },
-      foto = (n: string) => {
-        const x = new THREE.TextureLoader().load(
-          TEX[`../../conjuntos/Realista/materiais/${n}.jpg`],
-          () => this.pedir(),
-        );
-        x.wrapS = x.wrapT = THREE.RepeatWrapping;
-        x.colorSpace = THREE.SRGBColorSpace;
-        x.anisotropy = ANIS;
-        return x;
-      };
-    this.alt = dado(t.e, N, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
-    this.tb = dado(t.b, N, THREE.RedFormat, THREE.UnsignedByteType, THREE.NearestFilter);
-    this.td = dado(this.dados, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
-    this.tm = dado(
+    const foto = (n: string) =>
+      materialDe(TEX[`../../conjuntos/Realista/materiais/${n}.jpg`], ANIS, () => {
+        this.pedir();
+      });
+    this.alt = texturaDe(t.e, N, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
+    this.tb = texturaDe(t.b, N, THREE.RedFormat, THREE.UnsignedByteType, THREE.NearestFilter);
+    this.td = texturaDe(
+      this.dados,
+      N,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType,
+      THREE.LinearFilter,
+    );
+    this.tm = texturaDe(
       new Uint8Array(MOV * MOV * 4),
       MOV,
       THREE.RGBAFormat,
@@ -289,7 +252,7 @@ export class Motor {
       },
       uBrilho: { value: 0 },
       uPonte: {
-        value: dado(
+        value: texturaDe(
           new Float32Array(PONTE * PONTE * 2).fill(-99),
           PONTE,
           THREE.RGFormat,
@@ -301,7 +264,7 @@ export class Motor {
       uLuzLado: { value: new THREE.Color() },
     };
     this.vida = new Cenario(this.u.uTempo);
-    this.tdano = dado(
+    this.tdano = texturaDe(
       this.danos,
       DANO,
       THREE.RGBAFormat,
@@ -523,21 +486,6 @@ export class Motor {
       this.arvores.push(m);
       this.cena.add(m);
     }
-    this.pos = new THREE.ShaderMaterial({
-      depthTest: false,
-      depthWrite: false,
-      vertexShader: POS_V,
-      fragmentShader: POS_F,
-      uniforms: {
-        uImg: { value: null },
-        uPx: { value: new THREE.Vector2() },
-        uParte: { value: new THREE.Vector4(0, 0, 1, 1) },
-        uFiltro: { value: 0 },
-        uFundo: { value: 1 },
-      },
-    });
-    this.quadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.pos);
-    this.quadro.frustumCulled = false;
     this.obreiro = new Worker(new URL('./obreiro.ts', import.meta.url), { type: 'module' });
     this.obreiro.onmessage = (e: MessageEvent<{ n: number; o: Obra }>) => {
       this.ocupado = false;
@@ -549,39 +497,32 @@ export class Motor {
   private agua!: THREE.Mesh;
   private lados!: THREE.Mesh;
   descartar() {
-    cancelAnimationFrame(this.pedido);
     clearTimeout(this.espera);
     this.obreiro.terminate();
-    this.r.dispose();
-    this.alvo.dispose();
+    super.descartar();
   }
-  medir(w: number, h: number) {
-    if (!w || !h) return;
-    const k = Math.min(devicePixelRatio, 2);
-    this.larg = w;
-    this.altu = h;
-    this.r.setPixelRatio(k);
-    this.r.setSize(w, h, false);
-    this.cima.width = w * k;
-    this.cima.height = h * k;
-    this.alvo.setSize(w * k, h * k);
-    this.pedir();
+  protected pronta() {
+    return !!this.c;
   }
-  pedir() {
-    if (!this.pedido)
-      this.pedido = requestAnimationFrame((t) => {
-        this.pedido = 0;
-        if (this.anima) {
-          if (t - this.antesT < 30) {
-            this.pedir();
-            return;
-          }
-          this.u.uTempo.value += Math.min(0.1, (t - this.antesT) / 1000);
-          this.antesT = t;
-        }
-        this.desenhar();
-        if (this.anima) this.pedir();
-      });
+  protected viva() {
+    return this.anima;
+  }
+  protected nivel(x: number, y: number) {
+    return Math.max(0, this.t.em(x, y));
+  }
+  protected faixa(): [number, number] {
+    return [165, 0];
+  }
+  protected noite() {
+    return this.c ? 1 - claridade(this.c.hora) : 0;
+  }
+  protected engrossar(v: number) {
+    this.u.uTraco.value = v;
+  }
+  /** A névoa acompanha a distância, para não sumir com o mapa. */
+  protected camera(w: number, h: number) {
+    if (this.cena.fog instanceof THREE.FogExp2) this.cena.fog.density = 0.4 / this.distancia;
+    return super.camera(w, h);
   }
   /** Gente andando, água mexendo e a vida do mapa: só assim a tela é redesenhada o tempo todo. */
   animar(gente: boolean, vida = gente) {
@@ -1436,92 +1377,6 @@ export class Motor {
   }
 
   // ---- câmera
-  enquadrar() {
-    const l = this.t.lado,
-      a = this.larg / this.altu;
-    Object.assign(this.cam, {
-      x: l / 2,
-      y: l / 2 + (this.cam.planta ? l * 0.02 : l * 0.05),
-      dist: l * (this.cam.planta ? 2.1 : 1.62) * Math.max(1, 1.25 / a),
-    });
-    this.pedir();
-  }
-  private camera(w: number, h: number): THREE.PerspectiveCamera | THREE.OrthographicCamera {
-    const { cam: c, t } = this,
-      a = w / h,
-      g = c.rumo * rad,
-      q = (c.planta ? 89.99 : c.queda) * rad,
-      y0 = c.planta ? 0 : Math.max(0, t.em(c.x, c.y)),
-      d = new THREE.Vector3(Math.sin(g) * Math.cos(q), Math.sin(q), Math.cos(g) * Math.cos(q)),
-      alvo = new THREE.Vector3(c.x, y0, c.y),
-      k = c.planta ? this.orto : this.persp,
-      dist = c.planta ? Math.max(1200, t.lado * 2) : c.dist;
-    if (k instanceof THREE.OrthographicCamera) {
-      const m = c.dist * Math.tan((FOV / 2) * rad);
-      Object.assign(k, { left: -m * a, right: m * a, top: m, bottom: -m, near: 10, far: dist * 2 });
-    } else Object.assign(k, { aspect: a, near: Math.max(1, dist * 0.04), far: dist + t.lado * 3 });
-    if (this.cena.fog instanceof THREE.FogExp2) this.cena.fog.density = 0.4 / dist;
-    k.up.set(-Math.sin(g), 0, -Math.cos(g));
-    if (!c.planta) k.up.set(0, 1, 0);
-    k.position.copy(alvo).addScaledVector(d, dist);
-    k.lookAt(alvo);
-    k.updateProjectionMatrix();
-    k.updateMatrixWorld();
-    return k;
-  }
-  tocar(px: number, py: number): Ponto | null {
-    const k = this.camera(this.larg, this.altu),
-      rc = new THREE.Raycaster();
-    rc.setFromCamera(new THREE.Vector2((px / this.larg) * 2 - 1, 1 - (py / this.altu) * 2), k);
-    const { origin: o, direction: d } = rc.ray,
-      { t } = this,
-      l = t.lado;
-    if (d.y > -1e-4) return null;
-    const alto = (s: number) => o.y + d.y * s - Math.max(0, t.em(o.x + d.x * s, o.z + d.z * s)),
-      a = Math.max(0, (o.y - 165) / -d.y),
-      fim = o.y / -d.y,
-      n = 260;
-    let ant = a;
-    for (let i = 0; i <= n; i++) {
-      const s = a + ((fim - a) * i) / n,
-        x = o.x + d.x * s,
-        z = o.z + d.z * s;
-      if (alto(s) <= 1e-3 && x >= 0 && z >= 0 && x <= l && z <= l) {
-        let u = ant,
-          v = s;
-        for (let q = 0; q < 14; q++) {
-          const m = (u + v) / 2;
-          if (alto(m) > 0) u = m;
-          else v = m;
-        }
-        return { x: o.x + d.x * v, y: o.z + d.z * v };
-      }
-      ant = s;
-    }
-    return null;
-  }
-  naTela(
-    p: Ponto,
-    sobe = 0,
-    w = this.larg,
-    h = this.altu,
-    k: THREE.Camera = this.camera(w, h),
-  ): Ponto {
-    const v = new THREE.Vector3(p.x, Math.max(0, this.t.em(p.x, p.y)) + sobe, p.y).project(k);
-    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
-  }
-  mover(dx: number, dy: number) {
-    const { cam: c } = this,
-      k = (2 * c.dist * Math.tan((FOV / 2) * rad)) / this.altu,
-      g = c.rumo * rad,
-      f = c.planta ? 1 : 1 / Math.sin(c.queda * rad),
-      u = -dx * k,
-      v = -dy * k * f,
-      l = this.t.lado;
-    c.x = Math.max(0, Math.min(l, c.x + u * Math.cos(g) + v * Math.sin(g)));
-    c.y = Math.max(0, Math.min(l, c.y - u * Math.sin(g) + v * Math.cos(g)));
-    this.pedir();
-  }
   /** Quanto o tabuleiro de uma ponte livre fica acima do chão neste ponto. */
   subida(l: Via, p: Ponto): number {
     if (l.tipo !== 'ponte') return 0;
@@ -1535,7 +1390,7 @@ export class Motor {
   /** Ponto da ponte que aparece embaixo do cursor, mesmo no alto. `menos` é a via que está sendo mexida. */
   naPonte(px: number, py: number, menos?: string): Ponto | null {
     const k = this.camera(this.larg, this.altu),
-      um = 1 / ((2 * this.cam.dist * Math.tan((FOV / 2) * rad)) / this.altu);
+      um = 1 / this.porPixel();
     let r: Ponto | null = null,
       m = Infinity;
     for (const q of this.obra?.pontes ?? []) {
@@ -1580,21 +1435,6 @@ export class Motor {
     const z = noTabuleiro(this.obra?.pontes ?? [], p.x, p.y);
     return z > -1e6 ? Math.max(0, z - Math.max(0, this.t.em(p.x, p.y))) : 0;
   }
-  zoom(f: number, px: number, py: number) {
-    const a = this.tocar(px, py),
-      l = this.t.lado;
-    this.cam.dist = Math.max(70, Math.min(l * 4, this.cam.dist * f));
-    if (a) {
-      const b = this.naTela(a);
-      this.mover(px - b.x, py - b.y);
-    }
-    this.pedir();
-  }
-  girar(g: number, q = 0) {
-    this.cam.rumo = (this.cam.rumo + g) % 360;
-    this.cam.queda = Math.max(14, Math.min(85, this.cam.queda + q));
-    this.pedir();
-  }
   casaEm(p: Ponto): Casa | null {
     for (const c of this.obra?.casas ?? []) {
       const x = p.x - c.x,
@@ -1609,7 +1449,7 @@ export class Motor {
   achar(px: number, py: number): Achado {
     const c = this.c!,
       k = this.camera(this.larg, this.altu),
-      um = 1 / ((2 * this.cam.dist * Math.tan((FOV / 2) * rad)) / this.altu);
+      um = 1 / this.porPixel();
     let m = Infinity,
       id = '';
     for (const q of c.marcos) {
@@ -1658,27 +1498,11 @@ export class Motor {
   }
 
   // ---- quadro
-  private pintar(
-    k: THREE.Camera,
-    alvo: THREE.WebGLRenderTarget,
-    saida: THREE.WebGLRenderTarget | null,
-    parte: [number, number, number, number],
-  ) {
-    const { r, pos } = this;
-    r.setRenderTarget(alvo);
-    r.clear();
-    r.render(this.cena, k);
-    pos.uniforms.uImg.value = alvo.texture;
-    pos.uniforms.uPx.value.set(1 / alvo.width, 1 / alvo.height);
-    pos.uniforms.uParte.value.set(...parte);
-    r.setRenderTarget(saida);
-    r.render(this.quadro, this.camPos);
-  }
-  private ajustar(e: Extras, alturaPx: number) {
+  protected ajustar(e: Extras, alturaPx: number) {
     const g = this.c!.grade,
       p = e.pincel,
       u = this.u,
-      mpx = (2 * this.cam.dist * Math.tan((FOV / 2) * rad)) / alturaPx;
+      mpx = this.porPixel(alturaPx);
     u.uGrade.value.set(e.grade === false ? 0 : { nenhuma: 0, hex: 1, quadrado: 2 }[g.tipo], g.m);
     u.uPincel.value.set(p?.p.x ?? 0, p?.p.y ?? 0, p?.raio ?? 0, p ? 1 : 0);
     u.uCalor.value = e.calor ? 1 : 0;
@@ -1687,39 +1511,7 @@ export class Motor {
     u.uPessoa.value = Math.max(1.8, Math.min(4.4, mpx * 5));
     if (this.gente) this.gente.visible = e.gente !== false;
   }
-  private olhar(w: number, h: number, esc = 1, foto = false) {
-    const { cam: c, t } = this;
-    this.vida.olhar(
-      {
-        x: c.x,
-        y: Math.max(0, t.em(c.x, c.y)),
-        z: c.y,
-        dist: c.dist,
-        mpx: ((2 * c.dist * Math.tan((FOV / 2) * rad)) / h) * esc,
-        vista: [w / esc, h / esc],
-        foto,
-      },
-      1 - claridade(this.c!.hora),
-      this.luz,
-      this.sombra,
-    );
-  }
-  desenhar() {
-    if (!this.c) return;
-    const k = this.camera(this.larg, this.altu);
-    this.ajustar(this.extras, this.altu);
-    this.olhar(this.larg, this.altu);
-    this.pintar(k, this.alvo, null, [0, 0, 1, 1]);
-    const c = this.cima.getContext('2d')!,
-      e = this.cima.width / this.larg;
-    c.setTransform(e, 0, 0, e, 0, 0);
-    c.clearRect(0, 0, this.larg, this.altu);
-    this.caixas = this.escrever(c, k, this.larg, this.altu, 1, this.extras);
-    this.quadros++;
-    this.aoDesenhar?.();
-  }
-  private caixas: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
-  private escrever(
+  protected escrever(
     c: CanvasRenderingContext2D,
     k: THREE.Camera,
     w: number,
@@ -1730,7 +1522,7 @@ export class Motor {
     const r = this.c!,
       em = (p: Ponto, s = 0) => this.naTela(p, s, w, h, k),
       claro = r.filtro === 'pergaminho',
-      caixas: typeof this.caixas = [],
+      caixas: Caixa[] = [],
       texto = (
         t: string,
         x: number,
@@ -1908,70 +1700,17 @@ export class Motor {
     }
     return caixas;
   }
-  /** Imagem pronta: o mapa todo visto de cima, ou a vista da tela. Em ladrilhos, para caber na memória da placa. */
+  /** Imagem pronta, na hora escolhida ou na do mapa. */
   fotografar(w: number, inteiro: boolean, e: Extras, hora?: number): HTMLCanvasElement {
-    const h = inteiro ? w : Math.round((w * this.altu) / this.larg),
-      guarda = { ...this.cam },
-      L = 1024,
-      c0 = this.c!;
-    if (inteiro)
-      Object.assign(this.cam, {
-        x: this.t.lado / 2,
-        y: this.t.lado / 2,
-        rumo: 0,
-        planta: true,
-        dist: this.t.lado / 2 / Math.tan((FOV / 2) * rad),
-      });
-    if (hora !== undefined) {
-      this.c = { ...c0, hora };
+    const { c } = this;
+    if (hora === undefined || !c) return super.fotografar(w, inteiro, e);
+    this.c = { ...c, hora };
+    this.iluminar();
+    try {
+      return super.fotografar(w, inteiro, e);
+    } finally {
+      this.c = c;
       this.iluminar();
     }
-    const s = document.createElement('canvas');
-    s.width = w;
-    s.height = h;
-    const c = s.getContext('2d')!,
-      alvo = new THREE.WebGLRenderTarget(L, L, { type: THREE.HalfFloatType, samples: 4 }),
-      fora = new THREE.WebGLRenderTarget(L, L),
-      dados = new Uint8Array(L * L * 4),
-      im = new ImageData(L, L),
-      x1 = { ...e, pincel: null, alvo: 0, bairros: false };
-    try {
-      const k = this.camera(w, h),
-        esc = Math.max(1, inteiro ? w / 1100 : w / this.larg);
-      this.ajustar(x1, h);
-      this.olhar(w, h, esc, true);
-      this.vida.u.uVista.value.set(L / esc, L / esc);
-      this.u.uTraco.value = Math.max(1, (inteiro ? w / 1100 : w / this.larg) * 0.8);
-      for (let y = 0; y < h; y += L)
-        for (let x = 0; x < w; x += L) {
-          k.setViewOffset(w, h, x, y, L, L);
-          this.pintar(k, alvo, fora, [x / w, 1 - (y + L) / h, L / w, L / h]);
-          this.r.readRenderTargetPixels(fora, 0, 0, L, L, dados);
-          for (let j = 0; j < L; j++)
-            im.data.set(dados.subarray((L - 1 - j) * L * 4, (L - j) * L * 4), j * L * 4);
-          c.putImageData(im, x, y);
-        }
-      k.clearViewOffset();
-      this.escrever(
-        c,
-        this.camera(w, h),
-        w,
-        h,
-        Math.max(1.001, inteiro ? w / 1100 : w / this.larg),
-        { ...x1, selecao: null, tracado: null },
-      );
-    } finally {
-      this.cam = guarda;
-      this.u.uTraco.value = 1;
-      if (hora !== undefined) {
-        this.c = c0;
-        this.iluminar();
-      }
-      this.r.setRenderTarget(null);
-      alvo.dispose();
-      fora.dispose();
-      this.pedir();
-    }
-    return s;
   }
 }

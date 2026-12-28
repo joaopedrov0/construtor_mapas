@@ -1,4 +1,5 @@
 /** O que é pintado no papel: terra e mar, climas, relevo e países, em uma grade fixa. */
+import type { Area } from '../mapa/gestos';
 import { fbm } from '../regiao/terreno';
 import { ALTU, LARG } from './modelo';
 export const W = 1200,
@@ -17,12 +18,7 @@ export const CAMADAS = [
 ] as const;
 export type Camada = (typeof CAMADAS)[number];
 export type Operacao = 'terra' | 'mar' | 'limpar' | 'pais' | 'semPais' | Camada;
-export interface Area {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
+export type { Area };
 export interface Copia {
   t: Uint8Array;
   a: Uint8Array;
@@ -30,15 +26,6 @@ export interface Copia {
   p: Uint8Array;
 }
 export const TUDO: Area = { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
-export const unir = (a: Area | null, b: Area): Area =>
-  a
-    ? {
-        x0: Math.min(a.x0, b.x0),
-        y0: Math.min(a.y0, b.y0),
-        x1: Math.max(a.x1, b.x1),
-        y1: Math.max(a.y1, b.y1),
-      }
-    : b;
 const passo = (a: number, b: number, v: number) => {
     v = Math.max(0, Math.min(1, (v - a) / (b - a)));
     return v * v * (3 - 2 * v);
