@@ -75,6 +75,7 @@ export interface Forma {
   nivel?: number;
 }
 /** Posição do centro em quadrados (pode ser quebrada) e giro em graus. */
+export type Medida = [number, number];
 export interface Objeto {
   id: string;
   tipo: string;
@@ -82,6 +83,7 @@ export interface Objeto {
   y: number;
   giro: number;
   escala: number;
+  /** comprimento e largura, em metros, nas peças feitas sob medida */ medida?: Medida;
   /** cor do tecido, ou da peça */ cor?: string;
   /** cor da madeira */ madeira?: string;
 }

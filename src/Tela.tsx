@@ -425,9 +425,19 @@ export function Tela() {
       const s = usar.getState(),
         t = s.pecas[s.ferramenta as 'movel'],
         k = Math.floor(sorte * 1e9);
-      if (s.modo === 'linha') return enfileirar(s.p, s.andar, pts, t, s.densidade, k, s.giro);
+      if (s.modo === 'linha')
+        return enfileirar(s.p, s.andar, pts, t, s.densidade, k, s.giro, s.medidas[t]);
       return inicio && mouse
-        ? espalhar(s.p, s.andar, retDe(inicio, piso(mouse)), t, s.densidade, k, s.giro)
+        ? espalhar(
+            s.p,
+            s.andar,
+            retDe(inicio, piso(mouse)),
+            t,
+            s.densidade,
+            k,
+            s.giro,
+            s.medidas[t],
+          )
         : [];
     };
     const porVarias = (l: Objeto[]) => {
@@ -556,6 +566,7 @@ export function Tela() {
         return null;
       const an = s.p.andares[s.andar],
         o: Objeto = { id: 'novo', tipo: s.pecas[g], x: 0, y: 0, giro: s.giro, escala: 1 };
+      if (def(o).medidas) o.medida = s.medidas[o.tipo];
       if (def(o).varia) {
         o.giro = Math.round((s.giro + sorte * 360) % 360);
         o.escala = +(0.85 + ((sorte * 7) % 1) * 0.3).toFixed(2);

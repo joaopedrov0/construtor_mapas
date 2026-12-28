@@ -588,8 +588,9 @@ export class Motor {
         [1, -1],
         [-1, -1],
       ]) {
-        const px = i * m.u,
-          pz = j * m.v;
+        // a silhueta é a do tamanho padrão, esticada; a folga em volta não muda
+        const px = i * (m.u + (d.larg - CATALOGO[o.tipo].larg) / 2),
+          pz = j * (m.v + (d.prof - CATALOGO[o.tipo].prof) / 2);
         const X = o.x * Q + px * c - pz * s,
           Z = o.y * Q + px * s + pz * c;
         P.push(

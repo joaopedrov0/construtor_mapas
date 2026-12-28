@@ -1,17 +1,38 @@
 /** Regras dos objetos: tamanho, encaixe, apoio e seleção. */
-import { CATALOGO } from './catalogo';
+import { CATALOGO, type Def } from './catalogo';
 import {
   ambienteEm,
   nivelEm,
   QUADRADO as Q,
   type Andar,
   type Caminho,
+  type Medida,
   type Objeto,
   type Ponto,
 } from './modelo';
 import { pontoNaPonte } from './caminhos';
 import { lados, ponteiro, projeta } from './paredes';
-export const def = (o: Objeto) => CATALOGO[o.tipo];
+const entre = (v: number, [a, b]: Medida, padrao: number) =>
+  Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : padrao;
+/** Medida que a peça aceita, a partir da pedida. */
+export function medidaDe(d: Def, m?: Medida): Medida {
+  if (!d.medidas || !m) return [d.larg, d.prof];
+  const l = entre(m[0], d.medidas[0], d.larg);
+  return [l, d.redonda ? l : entre(m[1], d.medidas[1], d.prof)];
+}
+const feitas = new WeakMap<Def, Map<string, Def>>();
+/** Ficha da peça, já no tamanho pedido. */
+export function def(o: Pick<Objeto, 'tipo' | 'medida'>): Def {
+  const d = CATALOGO[o.tipo];
+  if (!o.medida || !(o.tipo in CATALOGO) || !d.medidas) return d;
+  const q = medidaDe(d, o.medida),
+    [larg, prof] = q,
+    k = q.join('x'),
+    m = feitas.get(d) ?? new Map<string, Def>(),
+    r = m.get(k) ?? { ...d, larg, prof };
+  feitas.set(d, m.set(k, r));
+  return r;
+}
 /** Meia largura e meia profundidade, em quadrados. */
 export const metade = (o: Objeto) => {
   const d = def(o);
@@ -22,6 +43,7 @@ export function sobre(o: Objeto, p: Ponto, folga = 0) {
     dx = p.x - o.x,
     dy = p.y - o.y,
     { u, v } = metade(o);
+  if (def(o).redonda) return Math.hypot(dx, dy) <= u + folga;
   return (
     Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= u + folga &&
     Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) <= v + folga
@@ -130,6 +152,25 @@ export function transformar(
           : o,
     ),
   };
+}
+/** maior mudança de uma vez, em metros: dentro do alcance do encaixe na parede */ const PASSO = 0.3;
+/** Muda o tamanho de uma peça sob medida. A que está encaixada cresce para longe da parede, com o que tem em cima. */
+export function redimensionar(an: Andar, id: string, medida: Medida): Andar {
+  const m = an.objetos.find((o) => o.id === id);
+  if (!m) return an;
+  const de = medidaDe(def(m)),
+    ate = medidaDe(CATALOGO[m.tipo], medida),
+    parada = encaixar(an, m, m, false, viradoNaParede(an, m) ?? 0),
+    presa = Math.hypot(parada.x - m.x, parada.y - m.y) < 0.01,
+    n = Math.max(1, Math.ceil(Math.max(...ate.map((v, i) => Math.abs(v - de[i]))) / PASSO));
+  let o = m;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    o = { ...o, medida: [de[0] + (ate[0] - de[0]) * t, de[1] + (ate[1] - de[1]) * t] };
+    if (presa) o = { ...o, ...encaixar(an, o, o, false, viradoNaParede(an, m) ?? 0) };
+  }
+  const cena = transformar(an, id, { x: o.x, y: o.y, giro: o.giro });
+  return { ...cena, objetos: cena.objetos.map((q) => (q.id === id ? { ...q, medida: ate } : q)) };
 }
 export const norm = (g: number) => ((Math.round(g) % 360) + 360) % 360;
 const ESP = 0.1,

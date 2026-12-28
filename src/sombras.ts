@@ -1,6 +1,7 @@
 /** Sombra de contato e contorno das peças, tirados da silhueta real do modelo vista de cima. */
 import { CATALOGO } from './catalogo';
 import { montarObjeto } from './geometria';
+import { medidaDe } from './objetos';
 import { QUADRADO as Q, type Objeto, type Ponto } from './modelo';
 
 export const LADO = 96;
@@ -90,7 +91,9 @@ export function mascara(tipo: string): Mascara {
 }
 /** Contorno convexo da peça no chão, em quadrados, já na posição dela. */
 export function contornoDe(o: Objeto): Ponto[] {
-  let c = contornos.get(o.tipo);
+  const d = CATALOGO[o.tipo],
+    nome = d.medidas ? [o.tipo, ...medidaDe(d, o.medida)].join('|') : o.tipo;
+  let c = contornos.get(nome);
   if (!c) {
     const p: Ponto[] = [];
     for (const b of montarObjeto(o, 3).values())
@@ -111,7 +114,7 @@ export function contornoDe(o: Objeto): Ponto[] {
       r.pop();
       return r;
     };
-    contornos.set(o.tipo, (c = [...meia(p), ...meia([...p].reverse())]));
+    contornos.set(nome, (c = [...meia(p), ...meia([...p].reverse())]));
   }
   const g = (o.giro * Math.PI) / 180,
     k = Math.cos(g) * o.escala,

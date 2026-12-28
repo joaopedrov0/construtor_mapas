@@ -3,7 +3,7 @@ import { ehPonte, suave } from './caminhos';
 import { cupula, encosta, rumo, type Beira } from './rocha';
 import { casas } from './casas';
 import * as THREE from 'three';
-import { CATALOGO, FOLHAS, type Estilo, type Pena } from './catalogo';
+import { FOLHAS, type Estilo, type Pena } from './catalogo';
 import {
   ambienteEm,
   base,
@@ -126,6 +126,24 @@ export class Balde {
       [-1, 0, 0],
       luz,
     );
+  }
+  /** Face redonda virada para cima, com o veio da madeira reto, em volta da origem. */
+  roda(r: number, y: number, n: number) {
+    const m = Math.round(n / 2),
+      em = (i: number) => [-r * Math.cos((i * Math.PI) / m), r * Math.sin((i * Math.PI) / m)];
+    for (let i = 0; i < m; i++) {
+      const [x0, z0] = em(i),
+        [x1, z1] = em(i + 1);
+      this.quad(
+        [
+          [x0, y, z0],
+          [x1, y, z1],
+          [x1, y, -z1],
+          [x0, y, -z0],
+        ],
+        [0, 1, 0],
+      );
+    }
   }
   /** Caixa girada: s ao longo de p -> q, d na espessura. */
   parede(
@@ -599,12 +617,12 @@ const naFolha = (c: [number, number, number], m: [number, number, number]) => {
 };
 /** Malhas de um objeto, em volta da origem. */
 export function montarObjeto(
-  o: Pick<Objeto, 'tipo' | 'cor' | 'madeira'>,
+  o: Pick<Objeto, 'tipo' | 'medida' | 'cor' | 'madeira'>,
   altura: number,
   estilo?: Estilo,
   /** cor das folhas das plantas do jardim */ folha?: string,
 ): Baldes {
-  const d = CATALOGO[o.tipo];
+  const d = def(o);
   if (d.malhas) return d.malhas;
   const B: Baldes = new Map(),
     b = (m: string, c: string) => {
@@ -620,7 +638,12 @@ export function montarObjeto(
   const pena: Pena = {
     cor: o.cor ?? d.cor ?? '#888888',
     alturaAndar: altura,
+    larg: d.larg,
+    prof: d.prof,
     cx: (m, c, x0, y0, z0, x1, y1, z1) => b(m, c).caixa(x0, y0, z0, x1, y1, z1),
+    roda: (m, c, r, y, n) => {
+      b(m, c).roda(r, y, n);
+    },
     torno: (m, c, x, z, p, n = 14) => b(m, c).torno(x, z, p, n),
     disco: (m, c, x, z, r, y0, y1, n = 16) =>
       b(m, c).torno(

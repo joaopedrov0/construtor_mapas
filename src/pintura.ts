@@ -112,7 +112,16 @@ export function pintavel(tipo: string) {
     const v = (m: string) => {
         usa.add(m);
       },
-      pena: Pena = { cor: '#888888', alturaAndar: 3, cx: v, torno: v, disco: v };
+      pena: Pena = {
+        cor: '#888888',
+        alturaAndar: 3,
+        larg: 1,
+        prof: 1,
+        cx: v,
+        torno: v,
+        disco: v,
+        roda: v,
+      };
     d.montar(pena);
   }
   const r = {

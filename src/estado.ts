@@ -17,6 +17,7 @@ import {
   type Caminho,
   type Captura,
   type Escada,
+  type Medida,
   type Modelo,
   type Objeto,
   type Ponto,
@@ -245,6 +246,7 @@ interface Estado {
   /** Objeto selecionado, peça escolhida em cada grupo e giro da próxima a colocar. */
   objeto: string | null;
   pecas: Record<Grupo, string>;
+  /** tamanho da próxima peça sob medida, por tipo */ medidas: Record<string, Medida>;
   giro: number;
   /** mostra peças e materiais dos dois estilos */ todos: boolean;
   /** modelo da próxima porta, janela e parede baixa */ vao: {
@@ -290,6 +292,7 @@ interface Estado {
         | 'aviso'
         | 'objeto'
         | 'pecas'
+        | 'medidas'
         | 'giro'
         | 'todos'
         | 'vao'
@@ -344,6 +347,7 @@ export const usar = create<Estado>((set, get) => ({
   aviso: null,
   objeto: null,
   pecas: padrao(estiloDe(P0)),
+  medidas: {},
   giro: 0,
   versao: 0,
   modo: 'um',

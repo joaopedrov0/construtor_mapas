@@ -1,4 +1,6 @@
 import type { Balde } from './geometria';
+import { mesaRedonda, mesaReta } from './mesas';
+import type { Medida } from './modelo';
 /** Catálogo provisório de objetos, montados por código. Medidas em metros; a frente aponta para o sul (+z). */
 /** `jardim`: fica do lado de fora e não bloqueia a visão. */
 export type Grupo = 'movel' | 'pequeno' | 'estrutura' | 'jardim';
@@ -25,8 +27,12 @@ export interface Pena {
     y1: number,
     n?: number,
   ): void;
+  /** face redonda no centro, virada para cima, com a textura reta */
+  roda(m: string, cor: string, r: number, y: number, n: number): void;
   cor: string;
   alturaAndar: number;
+  /** tamanho pedido, nas peças sob medida */ larg: number;
+  prof: number;
 }
 export type Estilo = 'realista' | 'estilizado';
 export interface Def {
@@ -36,6 +42,11 @@ export interface Def {
   larg: number;
   prof: number;
   alt: number;
+  /** dá para escolher o tamanho: menor e maior comprimento e largura, em metros */ medidas?: [
+    Medida,
+    Medida,
+  ];
+  /** tampo redondo: a largura acompanha o comprimento */ redonda?: boolean;
   /** altura onde pequenos pousam */ apoio?: number;
   cor?: string;
   /** alcance da luz em quadrados */ luz?: number;
@@ -398,6 +409,33 @@ export const CATALOGO: Record<string, Def> = {
       p.disco('madeira', ME, 0, 0, 1.04, 0.66, 0.72, 32);
       p.disco('madeira', M, 0, 0, 1.1, 0.72, 0.78, 36);
     },
+  },
+  mesa_medida: {
+    nome: 'Mesa sob medida',
+    grupo: 'movel',
+    larg: 2,
+    prof: 1,
+    alt: 0.78,
+    apoio: 0.78,
+    medidas: [
+      [0.5, 12],
+      [0.5, 6],
+    ],
+    montar: mesaReta,
+  },
+  mesa_redonda_medida: {
+    nome: 'Mesa redonda sob medida',
+    grupo: 'movel',
+    larg: 1.8,
+    prof: 1.8,
+    alt: 0.78,
+    apoio: 0.78,
+    redonda: true,
+    medidas: [
+      [0.5, 8],
+      [0.5, 8],
+    ],
+    montar: mesaRedonda,
   },
   mesinha: {
     nome: 'Mesa de apoio',
@@ -1641,6 +1679,8 @@ export const CONSTRUIDAS: Record<string, Def> = Object.fromEntries(
     'lareira',
     'forno',
     'altar',
+    'mesa_medida',
+    'mesa_redonda_medida',
     'balcao',
     'cama',
     'tocha',

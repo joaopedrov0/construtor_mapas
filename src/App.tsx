@@ -69,6 +69,7 @@ import {
   type Captura,
   type Cobertura,
   type Escada,
+  type Medida,
   type Modelo,
   type Efeitos,
   type Periodo,
@@ -76,7 +77,7 @@ import {
 } from './modelo';
 import { Motor } from './motor';
 import { atravessa, AVISO_PAREDE, ingreme, lance, precisa, vaos } from './escadas';
-import { transformar } from './objetos';
+import { medidaDe, redimensionar, transformar } from './objetos';
 import { ALTURA_MAX, ALTURA_MIN, type Pincel } from './relevo';
 import { ehPonte, PONTES } from './pontes';
 import { FILTROS, temGrama } from './efeitos';
@@ -705,6 +706,13 @@ function Paleta({
             </button>
           ))}
         </div>
+        <Medidas
+          tipo={s.pecas[grupo]}
+          medida={s.medidas[s.pecas[grupo]]}
+          mudar={(m) => {
+            s.por({ medidas: { ...s.medidas, [s.pecas[grupo]]: m } });
+          }}
+        />
         {s.modo !== 'um' && (s.modo === 'area' || CATALOGO[s.pecas[grupo]]?.varia) && (
           <label className="campo">
             <span>Densidade</span>
@@ -1138,6 +1146,49 @@ function Acabamento({ o }: { o: { id: string; tipo: string; cor?: string; madeir
     </>
   );
 }
+/** Comprimento e largura, ou o diâmetro, de uma peça sob medida. */
+function Medidas({
+  tipo,
+  medida,
+  mudar,
+}: {
+  tipo: string;
+  medida?: Medida;
+  mudar: (m: Medida) => void;
+}) {
+  const d = CATALOGO[tipo];
+  if (!(tipo in CATALOGO) || !d.medidas) return null;
+  const [l, p] = medidaDe(d, medida),
+    [[l0, l1], [p0, p1]] = d.medidas;
+  return (
+    <>
+      <Numero
+        rotulo={d.redonda ? 'Diâmetro' : 'Comprimento'}
+        valor={l}
+        min={l0}
+        max={l1}
+        passo={0.05}
+        un="m"
+        mudar={(v) => {
+          mudar([v, d.redonda ? v : p]);
+        }}
+      />
+      {!d.redonda && (
+        <Numero
+          rotulo="Largura"
+          valor={p}
+          min={p0}
+          max={p1}
+          passo={0.05}
+          un="m"
+          mudar={(v) => {
+            mudar([l, v]);
+          }}
+        />
+      )}
+    </>
+  );
+}
 function Selecionado() {
   const s = usar(),
     o = s.p.andares[s.andar].objetos.find((q) => q.id === s.objeto),
@@ -1161,15 +1212,24 @@ function Selecionado() {
         un="°"
         mudar={(giro) => s.mudar(noAndar(s.andar, (a) => transformar(a, o.id, { giro })))}
       />
-      <Numero
-        rotulo="Tamanho"
-        valor={Math.round(o.escala * 100)}
-        min={25}
-        max={400}
-        passo={5}
-        un="%"
-        mudar={(v) => muda({ escala: v / 100 })}
+      <Medidas
+        tipo={o.tipo}
+        medida={o.medida}
+        mudar={(m) => {
+          s.mudar(noAndar(s.andar, (a) => redimensionar(a, o.id, m)));
+        }}
       />
+      {!d.medidas && (
+        <Numero
+          rotulo="Tamanho"
+          valor={Math.round(o.escala * 100)}
+          min={25}
+          max={400}
+          passo={5}
+          un="%"
+          mudar={(v) => muda({ escala: v / 100 })}
+        />
+      )}
       <Acabamento key={'ac' + o.id} o={o} />
       <Trocar key={o.tipo} id={o.id} tipo={o.tipo} />
       <div className="linha">
