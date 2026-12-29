@@ -2,13 +2,15 @@ import { useRef, useState } from 'react';
 import { guardarItem, lerItem, type Envio } from '../correio';
 import type { NomeIcone } from '../icones';
 import { Barra, num, PainelCores } from '../partes';
-import { CONJUNTOS_MUNDO, NATURAL_MUNDO, type Tinta } from '../cores';
+import { CONJUNTOS_MUNDO, type Tinta } from '../cores';
 import { comprimento } from '../regiao/modelo';
 import { guardar as guardarTerreno, type Copia as Relevo } from '../regiao/terreno';
 import {
-  ENFEITE,
+  ALTU,
   LARG,
+  MUDOS,
   nomePais,
+  SOLTOS,
   sortearNome,
   TEXTO,
   viagem,
@@ -19,8 +21,13 @@ import {
   type TipoLinha,
   type TipoMarco,
 } from './modelo';
+import { Decalque } from './Decalque';
+import { Desenho, Letreiro, Nome } from './DoLugar';
+import { FORMATOS } from './formato';
+import { mudarFormato } from './fundo';
 import { diametro } from './globo';
 import { pedaco, TAMANHOS } from './recorte';
+import { TONS } from './simbolos';
 import {
   abrirArquivo,
   BASE,
@@ -39,7 +46,7 @@ import {
   vista,
   type Ferramenta,
 } from './estado';
-import type { Operacao } from './papel';
+import { H, type Operacao } from './papel';
 import {
   Ajustes,
   Avisos,
@@ -79,12 +86,16 @@ const CLIMA: [Operacao, string, string][] = [
   ['deserto', 'Deserto', '#d9ab5f'],
   ['pantano', 'Pântano', '#7f8a5a'],
   ['neve', 'Neve', '#f4f6f4'],
+  ['devastada', 'Devastada', '#7d7268'],
+  ['vulcanica', 'Vulcânica', '#5b2f26'],
+  ['cor', 'Cor própria', 'cor'],
 ];
 const LINHAS: [TipoLinha, string, NomeIcone, string][] = [
   ['rio', 'Rio', 'rio', 'Comece na nascente: ele alarga até a foz.'],
   ['estrada', 'Estrada', 'estrada', 'As pontas encostam nas cidades.'],
   ['rota', 'Rota marítima', 'onda', 'Pontilhado sobre o mar.'],
   ['muralha', 'Muralha', 'parede', 'Uma grande barreira entre dois pontos.'],
+  ['serra', 'Serra', 'pico', 'Montanhas em fila, seguindo a linha.'],
 ];
 const LUGARES: [string, [TipoMarco, string, NomeIcone][]][] = [
   [
@@ -102,6 +113,22 @@ const LUGARES: [string, [TipoMarco, string, NomeIcone][]][] = [
       ['fortaleza', 'Fortaleza', 'castelo'],
       ['ruina', 'Ruína', 'coluna'],
       ['maravilha', 'Maravilha', 'luz'],
+      ['torre', 'Torre', 'muralha'],
+      ['templo', 'Templo', 'coluna'],
+      ['acampamento', 'Tendas', 'telhado'],
+    ],
+  ],
+  [
+    'Natureza',
+    [
+      ['montanha', 'Montanha', 'pico'],
+      ['nevada', 'Pico nevado', 'pico'],
+      ['vulcao', 'Vulcão', 'fogo'],
+      ['colina', 'Colina', 'relevo'],
+      ['arvore', 'Árvore', 'arvore'],
+      ['pinho', 'Pinheiro', 'arvore'],
+      ['selva', 'Árvore de selva', 'arvore'],
+      ['galho', 'Árvore morta', 'arvore'],
     ],
   ],
   [
@@ -259,7 +286,7 @@ function MapaDoLugar({ m }: { m: Marco }) {
 function DoMarco({ m }: { m: Marco }) {
   const s = usar(),
     tx = TEXTO.includes(m.tipo),
-    en = ENFEITE.includes(m.tipo),
+    en = MUDOS.includes(m.tipo),
     grupo = LUGARES.find(([, l]) => l.some((q) => q[0] === m.tipo))!;
   return (
     <>
@@ -267,14 +294,7 @@ function DoMarco({ m }: { m: Marco }) {
         <h2>{NOME_MARCO[m.tipo]}</h2>
         {!en && (
           <>
-            <label className="campo">
-              <span>Nome</span>
-              <input
-                aria-label="Nome do lugar"
-                value={m.nome}
-                onChange={(e) => muda.marco(m.id, { nome: e.target.value }, 'nome')}
-              />
-            </label>
+            <Nome m={m} />
             {m.tipo !== 'titulo' && (
               <div className="linha">
                 <button
@@ -316,13 +336,15 @@ function DoMarco({ m }: { m: Marco }) {
           <Barra
             rotulo="Tamanho"
             valor={m.tamanho ?? 1}
-            min={0.5}
-            max={tx ? 3.5 : 2.5}
+            min={0.3}
+            max={tx ? 5 : 6}
             passo={0.1}
             texto={`${num(m.tamanho ?? 1)}×`}
             mudar={(tamanho) => muda.marco(m.id, { tamanho }, 'tam')}
           />
         )}
+        <Desenho m={m} />
+        {!en && m.tipo !== 'regiao' && <Letreiro m={m} />}
         {tx && m.tipo !== 'titulo' && m.tipo !== 'regiao' && (
           <>
             <Barra
@@ -373,7 +395,7 @@ function DoMarco({ m }: { m: Marco }) {
 function DaLinha({ l }: { l: Linha }) {
   const { r, sel } = usar(),
     u = comprimento(vista.motor?.caminho(l) ?? l.pontos);
-  const semViagem = l.tipo === 'rio' || l.tipo === 'muralha',
+  const semViagem = ['rio', 'muralha', 'serra'].includes(l.tipo),
     meio = l.tipo === 'rota' ? 'mar' : 'terra';
   return (
     <PainelLinha
@@ -523,7 +545,7 @@ function Paises() {
     </>
   );
 }
-const tamanhoPlano = (v: number) => `${String(v)} × ${String(Math.round((v * 2) / 3))}`;
+const tamanhoPlano = (v: number) => `${String(v)} × ${String(Math.round((v * ALTU) / LARG))}`;
 const tamanhoGlobo = (v: number) => quadrada(v / 2);
 function Exportar() {
   const s = usar(),
@@ -583,6 +605,11 @@ const CORES: [Tinta, string][] = [
   ['agua', 'Mar e rios'],
   ['areia', 'Desertos'],
 ];
+/** As cores que o estilo usa quando ninguém escolhe outra. */
+const naturais = (e: Estilo) => {
+  const { papel, mata, luz, mar, areia } = TONS[e];
+  return { grama: papel, arvores: mata, pedra: luz, agua: mar, areia };
+};
 function Aparencia() {
   const s = usar(),
     r = s.r;
@@ -593,6 +620,7 @@ function Aparencia() {
           [
             ['pergaminho', 'Pergaminho'],
             ['atlas', 'Atlas colorido'],
+            ['pintado', 'Pintado'],
             ['tinta', 'Só tinta'],
           ] as [Estilo, string][]
         ).map(([v, n]) => (
@@ -620,18 +648,37 @@ function Aparencia() {
         </label>
       </div>
       {r.estilo === 'tinta' ? (
-        <p className="dica">“Só tinta” é preto e branco. As cores valem nos outros dois.</p>
+        <p className="dica">“Só tinta” é preto e branco. As cores valem nos outros estilos.</p>
       ) : (
         <PainelCores
           c={r.cores}
           tintas={CORES}
           conjuntos={CONJUNTOS_MUNDO}
-          natural={NATURAL_MUNDO}
+          natural={naturais(r.estilo)}
           brilha={false}
           por={(cores, junto) => s.mudar((q) => ({ ...q, cores }), junto)}
         />
       )}
     </>
+  );
+}
+/** Proporção do papel. Trocar corta ou aumenta em cima e embaixo. */
+function Formato() {
+  usar((s) => s.antes);
+  return (
+    <div className="opcoes" role="group" aria-label="Formato do papel">
+      {FORMATOS.map(([n, h]) => (
+        <button
+          key={n}
+          aria-pressed={H === h}
+          onClick={() => {
+            mudarFormato(h);
+          }}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
   );
 }
 function Medidas() {
@@ -654,6 +701,7 @@ function Medidas() {
           </button>
         ))}
       </div>
+      <Formato />
       <div className="controles">
         <Barra
           rotulo="Largura do mundo"
@@ -695,8 +743,9 @@ function Medidas() {
         />
       </div>
       <p className="dica">
-        Mudar a largura não mexe no desenho: só muda quanto ele mede. Como globo, este mundo tem{' '}
-        {num(diametro(r.km), 0)} km de diâmetro; a Terra tem 12.742.
+        A barra de escala pode ser arrastada pelo mapa. Mudar a largura não mexe no desenho: só muda
+        quanto ele mede. Como globo, este mundo tem {num(diametro(r.km), 0)} km de diâmetro; a Terra
+        tem 12.742.
       </p>
     </>
   );
@@ -718,11 +767,37 @@ const DaTerra = () => {
     </>
   );
 };
+const CorPropria = () => (
+  <div className="controles">
+    <label className="campo">
+      <span>Cor da terra</span>
+      <input
+        type="color"
+        aria-label="Cor da terra"
+        value={usar((s) => s.tinta)}
+        onChange={(e) => {
+          usar.setState({ tinta: e.target.value, op: 'cor' });
+        }}
+      />
+    </label>
+    <div className="linha">
+      <button
+        aria-pressed={usar((s) => s.op === 'semCor')}
+        onClick={() => {
+          comTinta('semCor');
+        }}
+      >
+        Tirar cor
+      </button>
+    </div>
+  </div>
+);
 const DoClima = () => {
   const op = usar((s) => s.op);
   return (
     <>
-      <Fila l={CLIMA} v={op} por={comTinta} />
+      <Fila l={CLIMA} v={op === 'semCor' ? 'cor' : op} por={comTinta} justa />
+      {(op === 'cor' || op === 'semCor') && <CorPropria />}
       <Pincel />
       <p className="dica">
         {op === 'limpar'
@@ -755,16 +830,36 @@ const DasLinhas = () => {
     </>
   );
 };
-const DosLugares = () => (
-  <Paleta
-    l={LUGARES}
-    v={usar((s) => s.marco)}
-    por={(marco) => {
-      usar.setState({ marco, sel: null });
-    }}
-    alto
-  />
-);
+const DosLugares = () => {
+  const { marco, tam } = usar();
+  return (
+    <>
+      <Paleta
+        l={LUGARES}
+        v={marco}
+        por={(v) => {
+          usar.setState({ marco: v, sel: null });
+        }}
+        alto
+      />
+      {SOLTOS.includes(marco) && (
+        <div className="controles">
+          <Barra
+            rotulo="Tamanho ao colocar"
+            valor={tam}
+            min={0.3}
+            max={6}
+            passo={0.1}
+            texto={`${num(tam)}×`}
+            mudar={(v) => {
+              usar.setState({ tam: v });
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+};
 const SECOES: Partial<Record<string, Secao>> = {
   terra: ['Terra e relevo', 'Pinte com o botão esquerdo. [ e ] mudam o tamanho.', DaTerra],
   clima: ['Climas', 'O que cobre a terra.', DoClima],
@@ -772,7 +867,8 @@ const SECOES: Partial<Record<string, Secao>> = {
   linha: ['Rios e vias', 'Clique ponto a ponto. Enter ou clique duplo conclui.', DasLinhas],
   marco: ['Lugares e nomes', 'Clique no mapa para colocar.', DosLugares],
   cena: ['Aparência', 'O mesmo mapa, com outra tinta e outro papel.', Aparencia],
-  grade: ['Medidas', 'Tamanho do mundo, grade e viagem.', Medidas],
+  grade: ['Medidas', 'Formato do papel, grade e viagem.', Medidas],
+  fundo: ['Decalque', 'Um mapa seu por baixo, para desenhar por cima.', Decalque],
   exportar: ['Exportar', 'Imagem para a mesa virtual ou para imprimir.', Exportar],
 };
 const RECADOS: Partial<Record<string, string>> = {
@@ -796,8 +892,9 @@ const ABAS: readonly Aba<AbaId>[] = [
   ['paises', 'Países', 'bandeira', 'Territórios e fronteiras'],
   ['linha', 'Rios e vias', 'rio', 'Rios, estradas, rotas e muralhas'],
   ['marco', 'Lugares', 'cidade', 'Cidades, nomes e enfeites'],
+  ['fundo', 'Decalque', 'copia', 'Desenhar por cima de uma imagem'],
   ['cena', 'Aparência', 'cor', 'Papel, tinta e cores'],
-  ['grade', 'Medidas', 'hex', 'Tamanho, grade e viagem'],
+  ['grade', 'Medidas', 'hex', 'Formato, grade e viagem'],
   ['exportar', 'Exportar', 'mapa', 'Baixar a imagem'],
 ];
 /** Ferramentas que não soltam o que está selecionado. */
@@ -820,7 +917,7 @@ function abaAtiva(f: Ferramenta, op: Operacao): AbaId {
   if (f === 'balde') return 'paises';
   if (f !== 'pincel') return f;
   if (op === 'pais' || op === 'semPais') return 'paises';
-  return CLIMA.some((c) => c[0] === op) ? 'clima' : 'terra';
+  return op === 'semCor' || CLIMA.some((c) => c[0] === op) ? 'clima' : 'terra';
 }
 /** [ e ] mudam o tamanho do pincel. */
 const mudarPincel = (k: number) => {

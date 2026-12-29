@@ -860,7 +860,7 @@
   },
   "src/mundo/App.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 32
+      "count": 31
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5
@@ -944,26 +944,20 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
     },
-    "@typescript-eslint/no-misused-spread": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 12
+      "count": 4
     },
     "complexity": {
       "count": 7
     },
     "max-depth": {
-      "count": 29
+      "count": 28
     },
     "max-lines": {
       "count": 1
@@ -980,10 +974,10 @@
       "count": 1
     },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-depth": {
-      "count": 15
+      "count": 4
     }
   },
   "src/mundo/recorte.ts": {
@@ -1008,9 +1002,6 @@
       "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "complexity": {

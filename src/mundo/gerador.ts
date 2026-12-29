@@ -225,7 +225,7 @@ export function gerar({ semente, terra, blocos, paises }: Receita): { m: Mundo; 
   // mares: o ponto mais longe da costa, duas vezes
   const canto = (
     [
-      [1370, 860],
+      [1370, ALTU - 140],
       [1370, 150],
       [130, 150],
     ] as const
@@ -255,7 +255,7 @@ export function gerar({ semente, terra, blocos, paises }: Receita): { m: Mundo; 
   }
   for (let k = 0; k < 400; k++) {
     const x = 100 + ac() * 1300,
-      y = 100 + ac() * 800;
+      y = 100 + ac() * (ALTU - 200);
     if (
       dist(x, y) < -48 &&
       longe(

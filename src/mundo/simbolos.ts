@@ -1,6 +1,9 @@
 /** Desenhos a traço do atlas: montanhas, árvores, cidades e enfeites. Cada um é pintado uma vez e depois só copiado. */
 import type { Cores } from '../cores';
-import type { Estilo, TipoMarco } from './modelo';
+import { encosta, mancha, TEMAS, variar } from './construcoes';
+import { erguer } from './casario';
+import type { Estilo, Tema, TipoMarco } from './modelo';
+import { pintar } from './pintura';
 import { sorteio } from './gerador';
 export interface Tons {
   papel: string;
@@ -21,6 +24,10 @@ export interface Tons {
   cor: number;
   /** terra pintada pelo usuário: sem as manchas verdes do atlas */ lisa?: boolean;
   /** contorno das árvores, quando a pena é clara: mata inteira de contorno claro vira chuvisco */ folha?: string;
+  /** volumes com luz e sombra, em vez de traço */ volume?: boolean;
+  /** cor dos nomes, se não for a da pena */ letra?: string;
+  /** contorno dos nomes em terra, se não for a cor do papel */ halo?: string;
+  /** contorno dos nomes no mar */ haloMar?: string;
 }
 export const TONS: Record<Estilo, Tons> = {
   pergaminho: {
@@ -58,6 +65,29 @@ export const TONS: Record<Estilo, Tons> = {
     nomeMar: '#2b5a70',
     rio: '#5f9fb2',
     cor: 1,
+  },
+  pintado: {
+    papel: '#a3a565',
+    mar: '#1d4a58',
+    tinta: '#211d18',
+    luz: '#a89a86',
+    sombra: '#5f564d',
+    mata: '#4f6f3a',
+    mataEsc: '#33502b',
+    selva: '#35602f',
+    colina: '#949a58',
+    areia: '#d2a85c',
+    neve: '#ffffff',
+    telha: '#a8452f',
+    parede: '#ece1c6',
+    nomeMar: '#d5ecec',
+    rio: '#3f8391',
+    cor: 1,
+    lisa: true,
+    volume: true,
+    letra: '#fff7e2',
+    halo: '#1f1a14',
+    haloMar: '#0d2a34',
   },
   tinta: {
     papel: '#f6f4ee',
@@ -97,28 +127,40 @@ export const claridade = (h: string) => {
   const [r, g, b] = pontos(h);
   return (r * 0.3 + g * 0.59 + b * 0.11) / 255;
 };
+function tonsDaAgua(cor: string) {
+  const escura = claridade(cor) < 0.42;
+  return {
+    mar: cor,
+    rio: mescla(cor, '#000000', 0.2),
+    nomeMar: escura ? mescla(cor, '#ffffff', 0.82) : mescla(cor, '#000000', 0.7),
+    haloMar: mescla(cor, escura ? '#000000' : '#ffffff', 0.45),
+  };
+}
+function tonsDaTerra(t: Tons, cor: string): Partial<Tons> {
+  const B = '#ffffff',
+    P = '#000000',
+    escura = claridade(cor) < 0.42,
+    tinta = escura ? mescla(cor, B, 0.82) : t.tinta,
+    halo = t.halo ?? mescla(cor, claridade(tinta) < 0.5 ? B : P, 0.6),
+    r = { papel: cor, lisa: true, tinta, halo };
+  if (!escura) return { ...r, colina: mescla(cor, P, 0.1) };
+  return {
+    ...r,
+    folha: mescla(cor, P, 0.6),
+    parede: mescla(cor, P, 0.4),
+    colina: mescla(cor, B, 0.12),
+    telha: mescla(t.telha, B, 0.2),
+    luz: mescla(cor, B, 0.25),
+    sombra: mescla(cor, P, 0.35),
+  };
+}
 /** O estilo com as cores do usuário. Em terra escura, a pena passa a ser clara. "Só tinta" não usa cor. */
 export function tonsDo(m: { estilo: Estilo; cores?: Cores }): Tons {
   const t = TONS[m.estilo],
     c = m.cores;
   if (!c || !t.cor) return t;
-  const r: Tons = { ...t },
-    B = '#ffffff',
+  const r: Tons = { ...t, ...(c.grama && tonsDaTerra(t, c.grama)) },
     P = '#000000';
-  if (c.grama) {
-    r.papel = c.grama;
-    r.colina = mescla(c.grama, P, 0.1);
-    r.lisa = true;
-    if (claridade(c.grama) < 0.42) {
-      r.tinta = mescla(c.grama, B, 0.82);
-      r.folha = mescla(c.grama, P, 0.6);
-      r.parede = mescla(c.grama, P, 0.4);
-      r.colina = mescla(c.grama, B, 0.12);
-      r.telha = mescla(t.telha, B, 0.2);
-      r.luz = mescla(c.grama, B, 0.25);
-      r.sombra = mescla(c.grama, P, 0.35);
-    }
-  }
   if (c.pedra) {
     r.luz = c.pedra;
     r.sombra = mescla(c.pedra, P, 0.34);
@@ -129,12 +171,7 @@ export function tonsDo(m: { estilo: Estilo; cores?: Cores }): Tons {
     r.selva = mescla(c.arvores, P, 0.16);
   }
   if (c.areia) r.areia = c.areia;
-  if (c.agua) {
-    r.mar = c.agua;
-    r.rio = mescla(c.agua, P, 0.2);
-    r.nomeMar = claridade(c.agua) < 0.42 ? mescla(c.agua, B, 0.82) : mescla(c.agua, P, 0.7);
-  }
-  return r;
+  return c.agua ? { ...r, ...tonsDaAgua(c.agua) } : r;
 }
 export type Nome =
   | 'montanha'
@@ -145,10 +182,14 @@ export type Nome =
   | 'selva'
   | 'duna'
   | 'junco'
+  | 'escura'
   | Exclude<TipoMarco, 'nome' | 'mar' | 'titulo' | 'regiao'>;
 export const VARIA: Record<string, number> = {
   montanha: 6,
   nevada: 6,
+  escura: 6,
+  vulcao: 2,
+  galho: 3,
   colina: 3,
   arvore: 4,
   pinho: 3,
@@ -160,10 +201,13 @@ export const VARIA: Record<string, number> = {
 export const TAM: Record<Nome, number> = {
   montanha: 33,
   nevada: 33,
+  escura: 33,
+  vulcao: 40,
   colina: 22,
   arvore: 9.5,
   pinho: 8.5,
   selva: 11,
+  galho: 9.5,
   duna: 22,
   junco: 12,
   capital: 38,
@@ -173,13 +217,30 @@ export const TAM: Record<Nome, number> = {
   fortaleza: 23,
   ruina: 24,
   maravilha: 26,
+  torre: 24,
+  templo: 27,
+  acampamento: 21,
   rosa: 105,
   navio: 46,
   serpente: 58,
 };
 const L = 192; // lado do desenho, em pixels
-export function desenhar(nome: Nome, v: number, t: Tons): HTMLCanvasElement {
-  const grande = nome === 'rosa' ? 3 : 1,
+/** Rocha preta das terras vulcânicas. */
+const queimada = (t: Tons): Tons =>
+  t.cor ? { ...t, luz: '#6a5852', sombra: '#3f322e', mata: '#4a3a34' } : t;
+/** `alto`: para peças bem maiores que o comum, com traço fino e mais riscos. */
+export function desenhar(
+  nome: Nome,
+  v: number,
+  t: Tons,
+  tema?: Tema,
+  alto = false,
+): HTMLCanvasElement {
+  if (nome === 'escura') return desenhar('montanha', v, queimada(t), undefined, alto);
+  const jeito = tema && t.cor ? TEMAS[tema] : null;
+  if (jeito) t = { ...t, ...jeito.cores };
+  const grande = nome === 'rosa' ? 3 : alto ? 2.5 : 1,
+    fino = alto || t.volume ? 0.5 : 1,
     k = document.createElement('canvas');
   k.width = k.height = L * grande;
   const c = k.getContext('2d')!;
@@ -197,7 +258,7 @@ export function desenhar(nome: Nome, v: number, t: Tons): HTMLCanvasElement {
         c.fill();
       }
       if (linha) {
-        c.lineWidth = linha;
+        c.lineWidth = linha * fino;
         c.stroke();
       }
     },
@@ -260,6 +321,9 @@ export function desenhar(nome: Nome, v: number, t: Tons): HTMLCanvasElement {
           2.2,
         );
     };
+  if (jeito) mancha(c, jeito.chao);
+  if (t.volume && (pintar(nome, v, t, k, ac) || erguer(nome, v, t, c, ac))) return k;
+  if (variar(nome, v, { c, t, forma, risco, casa, torre, j })) return k;
   if (nome === 'montanha' || nome === 'nevada') {
     const px = 48 + j(9),
       py = 12 + ac() * 14,
@@ -303,6 +367,7 @@ export function desenhar(nome: Nome, v: number, t: Tons): HTMLCanvasElement {
         1.1,
       );
     }
+    if (alto) encosta(risco, ac, crista, dir, [...esq].reverse());
     risco(crista.slice(0, 5), 1.8);
     risco([...esq, ...dir], 3);
   } else if (nome === 'colina') {

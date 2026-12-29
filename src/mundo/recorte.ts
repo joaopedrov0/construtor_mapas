@@ -11,6 +11,7 @@ import {
 import { doMundo } from '../cores';
 import { cristas, fbm, N, Terreno } from '../regiao/terreno';
 import { ALTU, LARG, type Mundo, type Marco as DoMundo } from './modelo';
+import { comSoltos } from './soltos';
 import { distancias2, H, W, type Papel } from './papel';
 export const TAMANHOS = [60, 120, 300, 600, 1250];
 /** O pedaço que combina com a largura do mundo: perto de um dezesseis avos dela. */
@@ -136,13 +137,14 @@ export function enxugar(p: Ponto[], e: number): Ponto[] {
 
 export function recortar(
   m: Mundo,
-  p: Papel,
+  inteiro: Papel,
   onde: Ponto,
   tamanho: number,
   nome: string,
   caminho: (l: Mundo['linhas'][number]) => Ponto[],
 ): { r: Regiao; t: Terreno } {
-  const q = quadro(m, onde, tamanho),
+  const p = comSoltos(inteiro, m, caminho),
+    q = quadro(m, onde, tamanho),
     lado = Math.round(q.lado * 10) / 10,
     f = lado / q.l,
     z = lado / 60,
@@ -212,7 +214,7 @@ export function recortar(
     }
   let id = 0;
   for (const l of m.linhas) {
-    if (l.tipo === 'muralha') continue;
+    if (l.tipo === 'muralha' || l.tipo === 'serra') continue;
     const tipo = l.tipo,
       mudou = (v: Ponto, w: Ponto): Ponto => {
         const c = casas.find((k) => Math.hypot(k.k.x - w.x, k.k.y - w.y) < 1);
@@ -312,7 +314,7 @@ export function recortar(
     tipo: c.tipo,
     x: +c.x.toFixed(3),
     y: +c.y.toFixed(3),
-    nome: c.k.nome,
+    nome: c.k.nome.replace(/\s*\n\s*/g, ' '),
     ...(c.k.notas ? { notas: c.k.notas } : {}),
   }));
   return { r, t };

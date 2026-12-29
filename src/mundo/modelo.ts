@@ -1,9 +1,13 @@
-/** Mapa de um mundo, desenhado como atlas. O papel tem sempre 1500 x 1000 unidades; `km` diz quanto isso mede de oeste a leste. */
+/** Mapa de um mundo, desenhado como atlas. O papel tem 1500 unidades de largura e a altura do formato escolhido; `km` diz quanto a largura mede. */
 import type { Ponto } from '../regiao/modelo';
 import { coresDe, type Cores } from '../cores';
-export const LARG = 1500,
-  ALTU = 1000;
-export type TipoLinha = 'rio' | 'estrada' | 'rota' | 'muralha';
+export const LARG = 1500;
+/** Altura do papel aberto agora. Só `redimensionar`, em papel.ts, muda. */
+export let ALTU = 1000;
+export const porAltura = (v: number) => {
+  ALTU = v;
+};
+export type TipoLinha = 'rio' | 'estrada' | 'rota' | 'muralha' | 'serra';
 export interface Linha {
   id: string;
   tipo: TipoLinha;
@@ -11,6 +15,10 @@ export interface Linha {
   largura: number;
   nome?: string;
 }
+/** Pedaços de natureza colocados um a um. */
+export type Solto =
+  'montanha' | 'nevada' | 'vulcao' | 'colina' | 'arvore' | 'pinho' | 'selva' | 'galho';
+export type Tema = 'sombria' | 'vulcanica' | 'gelada' | 'arida' | 'elfica';
 export type TipoMarco =
   | 'capital'
   | 'cidade'
@@ -19,6 +27,10 @@ export type TipoMarco =
   | 'fortaleza'
   | 'ruina'
   | 'maravilha'
+  | 'torre'
+  | 'templo'
+  | 'acampamento'
+  | Solto
   | 'nome'
   | 'mar'
   | 'titulo'
@@ -36,6 +48,10 @@ export interface Marco {
   giro?: number;
   /** curvatura do nome, de -1 a 1 */ arco?: number;
   notas?: string;
+  /** cor do nome */ cor?: string;
+  /** quanto o nome aparece, de 0 a 1 */ opac?: number;
+  /** jeito da construção */ tema?: Tema;
+  /** qual dos desenhos do mesmo tipo */ v?: number;
   /** região feita no outro editor */ mapa?: { nome: string; dados: string };
   /** km de lado do pedaço que vira região */ lado?: number;
 }
@@ -45,7 +61,17 @@ export interface Pais {
   nome: string;
   cor: string;
 }
-export type Estilo = 'pergaminho' | 'atlas' | 'tinta';
+export type Estilo = 'pergaminho' | 'atlas' | 'pintado' | 'tinta';
+/** Imagem por baixo do desenho, para decalcar. Não sai na exportação. */
+export interface Fundo {
+  /** a imagem, dentro do arquivo */ img: string;
+  /** altura dividida pela largura */ prop: number;
+  x: number;
+  y: number;
+  /** largura no papel */ w: number;
+  opac: number;
+  ver: boolean;
+}
 export interface Mundo {
   tipo: 'mundo';
   versao: 1;
@@ -61,9 +87,23 @@ export interface Mundo {
   kmDia: number;
   kmMar: number;
   cores?: Cores;
+  fundo?: Fundo;
+  /** canto da barra de escala; sem isto, embaixo à esquerda */ regua?: Ponto;
 }
 export const TEXTO: TipoMarco[] = ['nome', 'mar', 'titulo', 'regiao'],
   ENFEITE: TipoMarco[] = ['rosa', 'navio', 'serpente'],
+  SOLTOS: TipoMarco[] = [
+    'montanha',
+    'nevada',
+    'vulcao',
+    'colina',
+    'arvore',
+    'pinho',
+    'selva',
+    'galho',
+  ],
+  /** O que é só desenho: não tem nome nem notas, e as estradas não encostam. */
+  MUDOS: TipoMarco[] = [...ENFEITE, ...SOLTOS],
   CORES = [
     '#b5483a',
     '#3f7a94',
@@ -115,6 +155,7 @@ export function viagem(
     a = `${dias(km, m.kmMar)} por mar`;
   return `${num(km)} km · ${por === 'terra' ? t : por === 'mar' ? a : `${t} · ${a}`}`;
 }
+const fundoBom = (f?: Fundo) => !!f && /^data:image\//.test(f.img) && f.w > 0;
 export function validar(d: unknown): Mundo {
   const r = d as Mundo & { andares?: unknown };
   if (r?.andares) throw new Error('Este arquivo é de uma construção, não de um mundo.');
@@ -132,9 +173,14 @@ export function validar(d: unknown): Mundo {
     throw new Error('Este arquivo não é um mundo do Construtor.');
   const b = novoMundo(),
     cores = coresDe(r.cores),
+    extras = {
+      ...(cores && { cores }),
+      ...(fundoBom(r.fundo) && { fundo: r.fundo }),
+      ...(r.regua && { regua: r.regua }),
+    },
     pos = (v: number, p: number) => (v > 0 ? v : p);
   return {
-    ...(cores && { cores }),
+    ...extras,
     tipo: 'mundo',
     versao: 1,
     nome: r.nome || b.nome,
@@ -142,7 +188,7 @@ export function validar(d: unknown): Mundo {
     linhas: r.linhas,
     marcos: r.marcos,
     paises: r.paises.filter((p) => p.n > 0 && p.n <= MAX_PAISES),
-    estilo: ['pergaminho', 'atlas', 'tinta'].includes(r.estilo) ? r.estilo : b.estilo,
+    estilo: ['pergaminho', 'atlas', 'pintado', 'tinta'].includes(r.estilo) ? r.estilo : b.estilo,
     moldura: r.moldura ?? true,
     escala: r.escala ?? true,
     grade: { ...b.grade, ...r.grade },
@@ -190,6 +236,9 @@ const SO: Partial<Record<TipoMarco, string[]>> = {
   mar: ['Mar das Brumas', 'Oceano Velho', 'Mar de Vidro', 'Golfo dos Ossos', 'Mar do Poente'],
   fortaleza: ['Forte Negro', 'Guarda do Norte', 'Passo de Ferro'],
   ruina: ['Ruínas de Ormund', 'Cidade Afogada', 'Salões Vazios'],
+  torre: ['Torre do Mago', 'Olho Alto', 'Agulha de Vidro'],
+  templo: ['Templo do Sol', 'Santuário Antigo', 'Casa dos Ecos'],
+  acampamento: ['Acampamento', 'Tendas do Vau', 'Pouso dos Nômades'],
   maravilha: ['Torre Eterna', 'Árvore do Mundo', 'Portão de Prata'],
   regiao: ['Região do Norte', 'Região Central', 'Região do Sul', 'Fronteira'],
   rosa: [''],
@@ -197,7 +246,7 @@ const SO: Partial<Record<TipoMarco, string[]>> = {
   serpente: [''],
 };
 export function sortearNome(t: TipoMarco, usados: string[] = [], ac: () => number = Math.random) {
-  const l = SO[t];
+  const l = MUDOS.includes(t) ? [''] : SO[t];
   if (l) return l.find((n) => !n || !usados.includes(n)) ?? l[Math.floor(ac() * l.length)];
   const f = ['mar', 'burgo', 'vau', 'forte', 'ponte', 'dale', 'porto', 'monte'];
   let n = '';

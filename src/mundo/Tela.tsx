@@ -1,5 +1,6 @@
 import { ate, comprimento, tracado, type Ponto } from '../regiao/modelo';
-import { ALTU, ENFEITE, LARG, TEXTO, viagem } from './modelo';
+import { medidas, naEscala } from './escala';
+import { ALTU, LARG, MUDOS, SOLTOS, TEXTO, viagem } from './modelo';
 import { Motor } from './motor';
 import {
   colocar,
@@ -31,7 +32,7 @@ import { acompanhar, Palco } from '../mapa/Palco';
 export function ima(p: Ponto, tipo: string): Ponto {
   const { marcos, linhas } = usar.getState().r;
   if (tipo !== 'rio') {
-    const locais = marcos.filter((q) => !TEXTO.includes(q.tipo) && !ENFEITE.includes(q.tipo)),
+    const locais = marcos.filter((q) => !TEXTO.includes(q.tipo) && !MUDOS.includes(q.tipo)),
       m = maisPerto(p, locais, 17);
     if (m) return { x: m.x, y: m.y };
   }
@@ -60,8 +61,8 @@ function comPincel({ m, s, p }: Toque): Gesto | undefined {
     p,
     passo: () => usar.getState().pincel.raio * 0.3,
     carimbar: (q) => {
-      const { op, pincel, pais } = usar.getState();
-      return papel.pintar(op, q.x, q.y, pincel.raio, pincel.forca, pais);
+      const { op, pincel, pais, tinta } = usar.getState();
+      return papel.pintar(op, q.x, q.y, pincel.raio, pincel.forca, pais, tinta);
     },
     mudou: () => {
       m.papelMudou(false);
@@ -91,7 +92,9 @@ function comLinha({ s, p }: Toque): undefined {
 function comMarco({ m, s, p, x, y }: Toque): undefined {
   const a = m.achar(x, y),
     q = a?.tipo === 'marco' && s.r.marcos.find((k) => k.id === a.id);
-  if (q && !TEXTO.includes(q.tipo)) s.por({ sel: a });
+  // uma serra é feita de picos encostados: colocar um não pode escolher o vizinho
+  const ocupado = q && !TEXTO.includes(q.tipo) && !MUDOS.includes(q.tipo);
+  if (ocupado && !SOLTOS.includes(s.marco)) s.por({ sel: a });
   else colocar(p);
 }
 function comRegua({ s, p }: Toque): undefined {
@@ -109,11 +112,26 @@ function puxarPonto(id: string, i: number): Gesto {
     },
   };
 }
-function selecionar(m: Motor, p: Ponto | null, x: number, y: number): Gesto | undefined {
-  const { r, sel, por } = usar.getState(),
+function puxarEscala(m: Motor, p: Ponto): Gesto {
+  const { r } = usar.getState(),
+    { x, y, w } = medidas(r);
+  usar.setState({ sel: null });
+  return arrastar(p, { x, y }, 4 / m.v.z, { x: LARG - w * 4 - 30, y: ALTU - 26 }, (regua) => {
+    muda.mundo({ regua });
+  });
+}
+/** O ponto da linha selecionada que está embaixo do mouse. */
+function pontoDaLinha(m: Motor, x: number, y: number) {
+  const { r, sel } = usar.getState(),
     l = sel?.tipo === 'linha' && r.linhas.find((q) => q.id === sel.id),
     i = l ? pontoEm(l.pontos, (q) => m.naTela(q), x, y) : -1;
-  if (l && i >= 0) return puxarPonto(l.id, i);
+  return l && i >= 0 ? puxarPonto(l.id, i) : undefined;
+}
+function selecionar(m: Motor, p: Ponto | null, x: number, y: number): Gesto | undefined {
+  const { r, por } = usar.getState(),
+    ponto = pontoDaLinha(m, x, y);
+  if (ponto) return ponto;
+  if (p && naEscala(r, p)) return puxarEscala(m, p);
   const a = m.achar(x, y);
   por({ sel: a });
   const q = a?.tipo === 'marco' && r.marcos.find((k) => k.id === a.id);
@@ -216,6 +234,8 @@ function ligar(gl: HTMLCanvasElement, cima: HTMLCanvasElement) {
     sair: extras,
     estilo: (x, y) => {
       if (usar.getState().f !== 'selecionar') return 'crosshair';
+      const p = m.globo ? null : m.tocar(x, y);
+      if (p && naEscala(usar.getState().r, p)) return 'move';
       return m.achar(x, y) ? 'pointer' : 'default';
     },
     duplo: (x, y) => {

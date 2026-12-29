@@ -11,13 +11,15 @@ export const Fila = <T extends string>({
   v,
   por,
   alto,
+  justa,
 }: {
   l: readonly Item<T>[];
   v: T;
   por: (v: T) => void;
   alto?: boolean;
+  /** botões mais estreitos, para caber mais */ justa?: boolean;
 }) => (
-  <div className="fila">
+  <div className={justa ? 'fila justa' : 'fila'}>
     {l.map(([k, nome, i]) => (
       <button
         key={k}

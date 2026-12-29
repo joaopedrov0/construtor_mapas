@@ -10,6 +10,7 @@ import {
   nomePais,
   novoId,
   novoMundo,
+  SOLTOS,
   sortearNome,
   TEXTO,
   validar,
@@ -20,7 +21,9 @@ import {
   type TipoLinha,
   type TipoMarco,
 } from './modelo';
+import { ALTU, LARG } from './modelo';
 import type { Motor } from './motor';
+import { VARIA } from './simbolos';
 import { guardar as guardarTerreno } from '../regiao/terreno';
 import { recortar, pedaco } from './recorte';
 import { guardar, ler, Papel, TUDO, type Area, type Copia, type Operacao } from './papel';
@@ -33,6 +36,7 @@ export type Ferramenta =
   | 'linha'
   | 'marco'
   | 'cena'
+  | 'fundo'
   | 'grade'
   | 'exportar';
 export type Selecao = { tipo: 'marco' | 'linha'; id: string } | null;
@@ -43,6 +47,8 @@ interface Estado extends Comum<Mundo, Area, Copia>, Acoes<Mundo, Area, Copia> {
   pais: number;
   linha: TipoLinha;
   marco: TipoMarco;
+  /** tamanho das peças de natureza ao colocar */ tam: number;
+  /** cor do pincel de cor própria */ tinta: string;
   sel: Selecao;
   traco: Ponto[];
   /** ver o mundo como globo, sem editar */ globo: boolean;
@@ -58,6 +64,8 @@ export const usar = create<Estado>((set, get) => ({
   pais: 1,
   linha: 'rio',
   marco: 'cidade',
+  tam: 1,
+  tinta: '#c8703a',
   sel: null,
   traco: [],
   globo: false,
@@ -119,7 +127,9 @@ export const tirar = (s: Selecao) => {
 };
 export function colocar(p: Ponto) {
   const s = usar.getState(),
+    solto = SOLTOS.includes(s.marco),
     m: Marco = {
+      ...(solto && { tamanho: s.tam, v: Math.floor(Math.random() * (VARIA[s.marco] ?? 1)) }),
       id: novoId(),
       tipo: s.marco,
       x: p.x,
@@ -134,7 +144,8 @@ export function colocar(p: Ponto) {
     };
   s.mudar((r) => ({ ...r, marcos: [...r.marcos, m] }));
   s.por({
-    sel: { tipo: 'marco', id: m.id },
+    // quem planta uma serra coloca várias seguidas: o painel de cada uma só atrapalharia
+    sel: solto ? null : { tipo: 'marco', id: m.id },
     ...(TEXTO.includes(s.marco) ? { f: 'selecionar' } : {}),
   });
 }
@@ -149,7 +160,13 @@ export function concluirLinha() {
   s.mudar((r) => ({ ...r, linhas: [...r.linhas, l] }));
   s.por({ traco: [], sel: { tipo: 'linha', id: l.id } });
 }
-export const BASE: Record<TipoLinha, number> = { rio: 2.6, estrada: 1.6, rota: 1.5, muralha: 2.4 };
+export const BASE: Record<TipoLinha, number> = {
+  rio: 2.6,
+  estrada: 1.6,
+  rota: 1.5,
+  muralha: 2.4,
+  serra: 1,
+};
 export function novoPais() {
   const s = usar.getState(),
     n = Array.from({ length: MAX_PAISES }, (_, i) => i + 1).find(
@@ -189,8 +206,8 @@ export function nomearPais(n: number) {
     sx = 0,
     sy = 0;
   const pts: [number, number][] = [];
-  for (let j = 4; j < 1000; j += 6)
-    for (let i = 4; i < 1500; i += 6)
+  for (let j = 4; j < ALTU; j += 6)
+    for (let i = 4; i < LARG; i += 6)
       if (papel.pais(i, j) === n && papel.terra(i, j)) {
         area++;
         sx += i;
@@ -259,7 +276,7 @@ export async function criarRegiao(id: string) {
         papel,
         q,
         q.lado ?? pedaco(s.r),
-        q.nome || 'Região sem nome',
+        q.nome.replace(/\s*\n\s*/g, ' ') || 'Região sem nome',
         (l) => vista.motor!.caminho(l),
       ),
       dados = JSON.stringify({ ...r, terreno: await guardarTerreno(t.copia()) });

@@ -70,14 +70,6 @@ export const CONJUNTOS: Conjuntos = [
     { grama: '#4a7566', arvores: '#8558b8', agua: '#1fc9c0', lavoura: '#6f7f86', brilho: 0.6 },
   ],
 ];
-/** O mundo é papel e tinta: tons mais claros, para nomes e traços continuarem legíveis. */
-export const NATURAL_MUNDO = {
-  grama: '#e9e2bd',
-  arvores: '#7ba35b',
-  pedra: '#e8dcc3',
-  agua: '#9cc4cf',
-  areia: '#d9ab5f',
-} satisfies Cores;
 export const CONJUNTOS_MUNDO: Conjuntos = [
   ['Natural', {}],
   ['Outono', { grama: '#ecd9a8', arvores: '#d08a45', pedra: '#e0c8a4' }],
