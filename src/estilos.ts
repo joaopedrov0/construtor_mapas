@@ -8,13 +8,14 @@ export const ESTILOS: [Estilo, string][] = [
   ['estilizado', 'Estilizado'],
 ];
 type Uso = 'piso' | 'parede' | 'terreno' | 'telhado';
-/** `papel`: o material desenhado que este substitui. `tamanho`: metros por repetição. */
+/** `papel`: o material desenhado que este substitui. `tamanho`: metros por repetição. `fundo`: profundidade das juntas, em metros, no que tem mapa de altura. */
 export interface Material {
   id: string;
   nome: string;
   usos: (Uso | 'obj')[];
   papel?: string;
   tamanho: number;
+  fundo?: number;
 }
 export type Ficha = Record<string, Partial<Ajustes>> & {
   _conjunto?: { estilo?: Estilo; creditos?: string };

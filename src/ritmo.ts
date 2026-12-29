@@ -1,6 +1,8 @@
 /** Mantém o mapa fluido em placas de vídeo fracas: mede quanto a placa trabalha em cada quadro e, se preciso, desenha com menos pontos enquanto há movimento. Parado, a imagem volta a ficar inteira. */
 
 /** parte da resolução em cada nível */ export const NIVEIS = [1, 0.7, 0.5];
+/** Relevo fino dos materiais: desligado enquanto a resolução está menor. */
+export const detalhe = { uRelevo: { value: 1 } };
 const /** ms de trabalho da placa: acima disto o movimento engasga */ LENTO = 33,
   /** um quadro inteiro assim mostra que a placa dá conta */ FOLGADO = 24,
   /** quadros seguidos para piorar e para melhorar */ PIORA = 10,
@@ -69,6 +71,7 @@ export class Ritmo {
     this.repouso = false;
     this.ultimo = agora;
     this.parte = parado ? 1 : NIVEIS[this.fixo ?? this.medidor.nivel];
+    detalhe.uRelevo.value = +(this.parte === 1);
     clearTimeout(this.volta);
     if (this.parte < 1)
       this.volta = window.setTimeout(() => {

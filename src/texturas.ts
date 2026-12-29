@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { REAIS } from './estilos';
 import { NUBLADO } from './vida';
+import { comRelevoFino } from './relevoFino';
 import { ONDA, texturaDeRuido } from './ruido';
 const N = 512;
 /** Metros cobertos por uma repetição de cada textura. */
@@ -564,6 +565,14 @@ export function comTinta(m: THREE.MeshLambertMaterial, cor: string) {
   m.customProgramCacheKey = () => 'tinta';
   return m;
 }
+/** Paredes e pisos com mapa de altura ganham profundidade. `base`: o nome sem a tinta. */
+function comFundo(m: THREE.MeshLambertMaterial, base: string) {
+  const id = /^(piso|parede):/.test(base) && real(base),
+    ficha = id ? REAIS.get(id) : undefined,
+    u = id && url(id, '_altura');
+  if (!u || !ficha?.fundo) return m;
+  return comRelevoFino(m, imagem(u, ficha.tamanho, false), { ...ficha, fundo: ficha.fundo });
+}
 export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBasicMaterial {
   let m = mats.get(nome);
   if (m) return m;
@@ -574,13 +583,16 @@ export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBa
     m =
       cor[0] === 'v' || !b.map
         ? b
-        : comTinta(
-            new THREE.MeshLambertMaterial({
-              map: b.map,
-              normalMap: (b as THREE.MeshLambertMaterial).normalMap ?? null,
-              vertexColors: true,
-            }),
-            cor,
+        : comFundo(
+            comTinta(
+              new THREE.MeshLambertMaterial({
+                map: b.map,
+                normalMap: (b as THREE.MeshLambertMaterial).normalMap ?? null,
+                vertexColors: true,
+              }),
+              cor,
+            ),
+            nome.slice(0, til),
           );
     if (m !== b && nome.startsWith('telhado')) comTempo(m as THREE.MeshLambertMaterial, 'telha');
     mats.set(nome, m!);
@@ -607,6 +619,7 @@ export function material(nome: string): THREE.MeshLambertMaterial | THREE.MeshBa
         vertexColors: true,
       }),
     );
+    comFundo(m, nome);
   } else {
     const t = new THREE.CanvasTexture(tela(nome));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
