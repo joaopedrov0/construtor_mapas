@@ -61,7 +61,8 @@ export interface Pais {
   nome: string;
   cor: string;
 }
-export type Estilo = 'pergaminho' | 'atlas' | 'pintado' | 'tinta';
+export const ESTILOS = ['pergaminho', 'atlas', 'pintado', 'satelite', 'tinta'] as const;
+export type Estilo = (typeof ESTILOS)[number];
 /** Imagem por baixo do desenho, para decalcar. Não sai na exportação. */
 export interface Fundo {
   /** a imagem, dentro do arquivo */ img: string;
@@ -88,6 +89,7 @@ export interface Mundo {
   kmMar: number;
   cores?: Cores;
   fundo?: Fundo;
+  /** tamanho das manchas urbanas no estilo Satélite */ urbano?: number;
   /** canto da barra de escala; sem isto, embaixo à esquerda */ regua?: Ponto;
 }
 export const TEXTO: TipoMarco[] = ['nome', 'mar', 'titulo', 'regiao'],
@@ -177,6 +179,7 @@ export function validar(d: unknown): Mundo {
       ...(cores && { cores }),
       ...(fundoBom(r.fundo) && { fundo: r.fundo }),
       ...(r.regua && { regua: r.regua }),
+      ...((r.urbano ?? 0) > 0 && { urbano: r.urbano }),
     },
     pos = (v: number, p: number) => (v > 0 ? v : p);
   return {
@@ -188,7 +191,7 @@ export function validar(d: unknown): Mundo {
     linhas: r.linhas,
     marcos: r.marcos,
     paises: r.paises.filter((p) => p.n > 0 && p.n <= MAX_PAISES),
-    estilo: ['pergaminho', 'atlas', 'pintado', 'tinta'].includes(r.estilo) ? r.estilo : b.estilo,
+    estilo: ESTILOS.includes(r.estilo) ? r.estilo : b.estilo,
     moldura: r.moldura ?? true,
     escala: r.escala ?? true,
     grade: { ...b.grade, ...r.grade },

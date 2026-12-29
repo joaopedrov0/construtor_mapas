@@ -84,9 +84,10 @@ const ComTema = ({ m }: { m: Marco }) => (
 );
 /** Estilo e desenho de cidades, marcos e peças de natureza. */
 export function Desenho({ m }: { m: Marco }) {
-  const solto = SOLTOS.includes(m.tipo),
+  const deCima = usar((s) => s.r.estilo === 'satelite'),
+    solto = SOLTOS.includes(m.tipo),
     n = (solto ? VARIA[m.tipo] : JEITOS[m.tipo]) ?? 1;
-  if (TEXTO.includes(m.tipo)) return null;
+  if (deCima || TEXTO.includes(m.tipo)) return null;
   return (
     <>
       {!solto && <ComTema m={m} />}

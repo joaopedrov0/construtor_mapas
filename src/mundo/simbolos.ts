@@ -25,6 +25,7 @@ export interface Tons {
   /** terra pintada pelo usuário: sem as manchas verdes do atlas */ lisa?: boolean;
   /** contorno das árvores, quando a pena é clara: mata inteira de contorno claro vira chuvisco */ folha?: string;
   /** volumes com luz e sombra, em vez de traço */ volume?: boolean;
+  /** visto de cima: nada é desenhado à pena, só linhas e nomes */ semPena?: boolean;
   /** cor dos nomes, se não for a da pena */ letra?: string;
   /** contorno dos nomes em terra, se não for a cor do papel */ halo?: string;
   /** contorno dos nomes no mar */ haloMar?: string;
@@ -88,6 +89,29 @@ export const TONS: Record<Estilo, Tons> = {
     letra: '#fff7e2',
     halo: '#1f1a14',
     haloMar: '#0d2a34',
+  },
+  satelite: {
+    papel: '#6a7447',
+    mar: '#123a5c',
+    tinta: '#10161c',
+    luz: '#8d7a66',
+    sombra: '#5b5148',
+    mata: '#34502b',
+    mataEsc: '#253c20',
+    selva: '#254a24',
+    colina: '#7a7d50',
+    areia: '#cfae78',
+    neve: '#ffffff',
+    telha: '#d8c8a4',
+    parede: '#e8e6df',
+    nomeMar: '#cfe3f2',
+    rio: '#2c5f7d',
+    cor: 1,
+    lisa: true,
+    semPena: true,
+    letra: '#ffffff',
+    halo: '#12181d',
+    haloMar: '#081a2b',
   },
   tinta: {
     papel: '#f6f4ee',

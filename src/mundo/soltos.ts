@@ -56,14 +56,17 @@ function carimbo(b: Uint8Array, q: Ponto, raio: number, canal: number) {
       b[o] = Math.max(b[o], 255 * Math.min(1, 1.6 * (1 - d)));
     }
 }
-/** O papel com o que foi colocado à mão já pintado, para a região recortada também ter essas serras e matas. */
-export function comSoltos(p: Papel, m: Mundo, caminho: (l: Linha) => Ponto[]): Papel {
-  const r = Object.assign(new Papel(), { t: p.t, a: p.a, c: p.c, d: p.d, p: p.p, b: p.b.slice() });
+/** Relevo e matas do papel, já com o que foi colocado à mão. */
+export function matas(p: Papel, m: Mundo, caminho: (l: Linha) => Ponto[]): Uint8Array {
+  const b = p.b.slice();
   for (const q of m.marcos) {
     const n = CANAL[q.tipo];
-    if (n !== undefined) carimbo(r.b, q, TAM[q.tipo as Nome] * (q.tamanho ?? 1) * 0.6, n);
+    if (n !== undefined) carimbo(b, q, TAM[q.tipo as Nome] * (q.tamanho ?? 1) * 0.6, n);
   }
   for (const l of m.linhas.filter((k) => k.tipo === 'serra'))
-    for (const q of caminho(l)) carimbo(r.b, q, TAM.montanha * l.largura * 0.55, 0);
-  return r;
+    for (const q of caminho(l)) carimbo(b, q, TAM.montanha * l.largura * 0.55, 0);
+  return b;
 }
+/** O papel com o que foi colocado à mão já pintado, para a região recortada também ter essas serras e matas. */
+export const comSoltos = (p: Papel, m: Mundo, caminho: (l: Linha) => Ponto[]): Papel =>
+  Object.assign(new Papel(), { t: p.t, a: p.a, c: p.c, d: p.d, p: p.p, b: matas(p, m, caminho) });

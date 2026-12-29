@@ -610,6 +610,24 @@ const naturais = (e: Estilo) => {
   const { papel, mata, luz, mar, areia } = TONS[e];
   return { grama: papel, arvores: mata, pedra: luz, agua: mar, areia };
 };
+const Urbano = ({ r }: { r: Mundo }) => (
+  <>
+    <Barra
+      rotulo="Tamanho das cidades"
+      valor={r.urbano ?? 1}
+      min={0.5}
+      max={2.5}
+      passo={0.1}
+      texto={`${num(r.urbano ?? 1)}×`}
+      mudar={(urbano) => {
+        muda.mundo({ urbano });
+      }}
+    />
+    <p className="dica">
+      Neste estilo, navios e monstros não aparecem, e o desenho de cada lugar vira mancha urbana.
+    </p>
+  </>
+);
 function Aparencia() {
   const s = usar(),
     r = s.r;
@@ -621,6 +639,7 @@ function Aparencia() {
             ['pergaminho', 'Pergaminho'],
             ['atlas', 'Atlas colorido'],
             ['pintado', 'Pintado'],
+            ['satelite', 'Satélite'],
             ['tinta', 'Só tinta'],
           ] as [Estilo, string][]
         ).map(([v, n]) => (
@@ -647,6 +666,7 @@ function Aparencia() {
           Barra de escala
         </label>
       </div>
+      {r.estilo === 'satelite' && <Urbano r={r} />}
       {r.estilo === 'tinta' ? (
         <p className="dica">“Só tinta” é preto e branco. As cores valem nos outros estilos.</p>
       ) : (
