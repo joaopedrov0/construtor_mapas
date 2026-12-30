@@ -12,6 +12,8 @@ import { doMundo } from '../cores';
 import { cristas, fbm, N, Terreno } from '../regiao/terreno';
 import { ALTU, LARG, type Mundo, type Marco as DoMundo } from './modelo';
 import { comSoltos } from './soltos';
+import { TAM } from './simbolos';
+import { RAIO_VULCAO } from '../mapa/fogo';
 import { distancias2, H, W, type Papel } from './papel';
 export const TAMANHOS = [60, 120, 300, 600, 1250];
 /** O pedaço que combina com a largura do mundo: perto de um dezesseis avos dela. */
@@ -33,6 +35,7 @@ const VIRA: Partial<Record<DoMundo['tipo'], TipoMarco>> = {
   fortaleza: 'castelo',
   ruina: 'ruina',
   maravilha: 'templo',
+  vulcao: 'vulcao',
   nome: 'area',
   mar: 'area',
 };
@@ -135,6 +138,27 @@ export function enxugar(p: Ponto[], e: number): Ponto[] {
     : [...enxugar(p.slice(0, k + 1), e).slice(0, -1), ...enxugar(p.slice(k), e)];
 }
 
+/** Um lugar do mundo a caminho da região. */
+interface Casa extends Ponto {
+  k: DoMundo;
+  tipo: TipoMarco;
+  tamanho?: number;
+}
+/** O vulcão desenhado no mundo vira montanha de verdade. `largura`: a do desenho, em partes do lado da região. */
+function erguer(t: Terreno, c: Casa, largura: number) {
+  const raio = lim(largura * 0.5 * (c.k.tamanho ?? 1), 0.05, 0.16);
+  t.vulcao({
+    x: c.x,
+    y: c.y,
+    raio,
+    altura: 1400 + raio * 14000,
+    lava: true,
+    base: Math.max(20, Math.min(1200, t.em(c.x, c.y))),
+    semente: Array.from(c.k.id).reduce((s, q) => s * 7 + q.charCodeAt(0), 3) % 9973,
+  });
+  c.tamanho = +((raio * 60) / RAIO_VULCAO).toFixed(2);
+}
+
 export function recortar(
   m: Mundo,
   inteiro: Papel,
@@ -161,8 +185,8 @@ export function recortar(
   if (cores) r.cores = { ...cores };
   const casas = m.marcos
       .filter((k) => VIRA[k.tipo] && dentro(km(k)))
-      .map((k) => ({ k, tipo: VIRA[k.tipo]!, ...km(k) })),
-    firmes = casas.filter((c) => c.tipo !== 'area' && c.tipo !== 'porto');
+      .map((k): Casa => ({ k, tipo: VIRA[k.tipo]!, ...km(k) })),
+    firmes = casas.filter((c) => c.tipo !== 'area' && c.tipo !== 'vulcao' && c.tipo !== 'porto');
   // ruído preso ao mundo, para regiões vizinhas do mesmo tamanho combinarem
   const X = (q.x * m.km) / LARG,
     Y = (q.y * m.km) / LARG,
@@ -170,6 +194,7 @@ export function recortar(
     T = leitor(p.t, 1, 0),
     A = [0, 1, 2, 3].map((c) => leitor(p.a, 4, c)),
     B = [0, 1, 2, 3].map((c) => leitor(p.b, 4, c)),
+    VU = leitor(p.c, 4, 1),
     terra = new Uint8Array(n2),
     U = new Float32Array(n2),
     V = new Float32Array(n2);
@@ -253,7 +278,7 @@ export function recortar(
   }
   const temRio = r.linhas.some((l) => l.tipo === 'rio'),
     dr = temRio ? distancias2(vale, N, N, true) : null,
-    vilas = casas.filter((c) => c.tipo !== 'area');
+    vilas = casas.filter((c) => c.tipo !== 'area' && c.tipo !== 'vulcao');
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const o = j * N + i,
@@ -295,6 +320,7 @@ export function recortar(
         passo(0.34, 0.62, d + r1 * k + r2 * 0.35) * (d > 0.04 ? 1 : 0);
       for (let k = 0; k < 4; k++)
         a[o * 4 + k] = 255 * mancha(A[k](g, w)) * (k === 2 ? passo(500, 200, s) : 1);
+      t.c[o * 4] = 255 * mancha(VU(g, w));
       b[o * 4 + 3] =
         255 *
         passo(0.4, 0.6, Math.max(B[2](g, w), B[3](g, w)) * 0.72 + r1 * 1.5 + r2 * 0.5) *
@@ -309,12 +335,14 @@ export function recortar(
         b[o * 4 + 3] *= 1 - l;
       }
     }
+  for (const c of casas) if (c.tipo === 'vulcao') erguer(t, c, (TAM.vulcao * f) / lado);
   r.marcos = casas.map((c, i): Marco => ({
     id: `w${i}`,
     tipo: c.tipo,
     x: +c.x.toFixed(3),
     y: +c.y.toFixed(3),
     nome: c.k.nome.replace(/\s*\n\s*/g, ' '),
+    ...(c.tamanho ? { tamanho: c.tamanho } : {}),
     ...(c.k.notas ? { notas: c.k.notas } : {}),
   }));
   return { r, t };

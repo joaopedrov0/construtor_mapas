@@ -3,6 +3,7 @@ import { fbm } from '../regiao/terreno';
 import {
   foraDaIlha,
   anda,
+  construido,
   ritmoDe,
   traco,
   type Cidade,
@@ -81,6 +82,7 @@ export const RAIO: Record<TipoMarco, number> = {
   cemiterio: 24,
   doca: 20,
   casa: 8,
+  vulcao: 100,
   area: 0,
 };
 interface Estilo {
@@ -322,7 +324,7 @@ export function movimentar(c: Cidade, t: Chao): Uint8Array {
       }
     }
   for (const m of c.marcos)
-    if (m.tipo !== 'area') {
+    if (construido(m)) {
       const q = ritmoDe(m),
         R = RAIO[m.tipo] * (m.tamanho ?? 1) + 26;
       for (let j = Math.max(0, Math.floor((m.y - R) / k)); j < Math.min(MOV, (m.y + R) / k); j++)
@@ -943,7 +945,7 @@ export function erguer(c: Cidade, t: Chao): Obra {
       }
     }
   for (const m of c.marcos)
-    if (m.tipo !== 'area') {
+    if (construido(m)) {
       const R = RAIO[m.tipo] * (m.tamanho ?? 1),
         n = m.tipo === 'mercado' ? 150 : m.tipo === 'arena' ? 130 : Math.round(12 + R * 0.9);
       for (let i = 0; i < n; i++) {

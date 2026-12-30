@@ -395,7 +395,7 @@ export class Peca {
     return g;
   }
 }
-const OBRAS: Record<Exclude<TipoMarco, 'area'>, (o: Peca, agua: number) => void> = {
+const OBRAS: Record<Exclude<TipoMarco, 'area' | 'vulcao'>, (o: Peca, agua: number) => void> = {
   castelo(o) {
     const q: [number, number][] = [
       [-34, -32],
@@ -674,7 +674,7 @@ export function lugar(
   oriental = false,
   tons?: Tons,
 ): THREE.BufferGeometry | null {
-  if (tipo === 'area') return null;
+  if (tipo === 'area' || tipo === 'vulcao') return null;
   const o = new Peca(
     solo,
     [...id].reduce((s, c) => (Math.imul(s, 31) + c.charCodeAt(0)) | 0, 7),

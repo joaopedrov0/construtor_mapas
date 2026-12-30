@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MOV, movimentar, noTabuleiro, RAIO, type Casa, type Obra } from './casario';
 import { aoTrecho, N, type Chao } from './chao';
+import { CRATERA } from '../mapa/fogo';
 import { DANO, pintarDanos } from './danos';
 import { algaECoral, BORDA, Lugar } from '../onde';
 import { Ruina } from './ruina';
@@ -17,6 +18,7 @@ import {
   foraDaIlha,
   nivel,
   pesos,
+  construido,
   ritmoDe,
   traco,
   type Cidade,
@@ -135,6 +137,10 @@ function tetoCurvo(): THREE.BufferGeometry {
   return g;
 }
 
+const vulcoes = (c?: Cidade | null) =>
+  JSON.stringify(c?.marcos.filter((m) => m.tipo === 'vulcao') ?? []);
+/** Cor das árvores na terra queimada. */
+const CARVAO = new THREE.Color(0.03, 0.026, 0.022);
 export class Motor extends Maquete<Extras> {
   obra: Obra | null = null;
   /** avisa quando as casas ficam prontas */ aoErguer: ((ocupado: boolean) => void) | null = null;
@@ -145,6 +151,7 @@ export class Motor extends Maquete<Extras> {
   private tb: THREE.DataTexture;
   private dados = new Uint8Array(N * N * 4);
   private td: THREE.DataTexture;
+  private tv: THREE.DataTexture;
   private tm: THREE.DataTexture;
   private tela2 = document.createElement('canvas');
   private telaL = document.createElement('canvas');
@@ -213,6 +220,7 @@ export class Motor extends Maquete<Extras> {
       THREE.UnsignedByteType,
       THREE.LinearFilter,
     );
+    this.tv = texturaDe(t.v, N, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter);
     this.tm = texturaDe(
       new Uint8Array(MOV * MOV * 4),
       MOV,
@@ -224,6 +232,7 @@ export class Motor extends Maquete<Extras> {
       uAlt: { value: this.alt },
       uB: { value: this.tb },
       uDados: { value: this.td },
+      uFogo: { value: this.tv },
       uMov: { value: this.tm },
       uRuas: { value: this.tr },
       uLuzes: { value: this.tl },
@@ -558,6 +567,14 @@ export class Motor extends Maquete<Extras> {
       em: (x, y) => t.em(x, y),
       agua: (x, y) => mar || (t.em(x, y) < -0.7 && !foraDaIlha(c.onde, c.lado, x, y)),
       mata: (x, y) => (t.em(x, y) < 0.5 || foraDaIlha(c.onde, c.lado, x, y) ? 0 : t.mata(x, y)),
+      fumacas: c.marcos
+        .filter((m) => m.tipo === 'vulcao' && !foraDaIlha(c.onde, c.lado, m.x, m.y))
+        .map((m) => ({
+          x: m.x,
+          y: m.y,
+          raio: RAIO.vulcao * (m.tamanho ?? 1) * CRATERA,
+          forca: m.fumaca ?? 1,
+        })),
     });
     this.animar(this.comGente, this.andando);
   }
@@ -573,6 +590,7 @@ export class Motor extends Maquete<Extras> {
     };
     ligar(this.alt, t.e);
     ligar(this.tb, t.b);
+    ligar(this.tv, t.v);
     this.pintarDados();
     if (fim) {
       this.centrar();
@@ -660,7 +678,7 @@ export class Motor extends Maquete<Extras> {
             JSON.stringify(c.bairros.map((b) => [b.telhado, b.tons]))) ||
         a?.tons !== c.tons;
     this.pos.uniforms.uFiltro.value = { '': 0, pergaminho: 1, pb: 2 }[c.filtro];
-    if (novo || a?.vida !== c.vida || a?.onde !== c.onde) this.viver();
+    if (novo || a?.vida !== c.vida || a?.onde !== c.onde || vulcoes(a) !== vulcoes(c)) this.viver();
     if (a?.cores !== c.cores) {
       const q = c.cores ?? {};
       TINTAS.forEach((t, i) => {
@@ -753,7 +771,7 @@ export class Motor extends Maquete<Extras> {
           avisos: undefined,
         })),
       },
-      t: { h: this.t.h, b: this.t.b, f: this.t.f, l: this.t.l },
+      t: { h: this.t.h, b: this.t.b, f: this.t.f, l: this.t.l, v: this.t.v },
     });
   }
   private casario(o: Obra) {
@@ -1008,6 +1026,8 @@ export class Motor extends Maquete<Extras> {
             ? cor.setRGB(0.028 + s * 0.02, 0.075 + s * 0.035, 0.035)
             : cor.setRGB(0.06 + s * 0.05, 0.1 + s * 0.045, 0.034),
       );
+      const queimada = this.t.vulcanica(a.x, a.y);
+      if (queimada > 0.3) l.setColorAt(q[i] - 1, cor.lerp(CARVAO, queimada * 0.75));
     }
     this.arvores.forEach((l, i) => {
       l.count = q[i];
@@ -1190,7 +1210,7 @@ export class Motor extends Maquete<Extras> {
     for (const p of this.obra?.postes ?? []) luz(p, 17, 0.62);
     for (const p of this.obra?.portoes ?? []) luz(p, 20, 0.7);
     for (const m of d.marcos)
-      if (m.tipo !== 'area' && m.tipo !== 'cemiterio' && m.tipo !== 'moinho')
+      if (construido(m) && m.tipo !== 'cemiterio' && m.tipo !== 'moinho')
         luz(m, RAIO[m.tipo] * (m.tamanho ?? 1) + 15, 0.5);
     if (d.cores?.brilho) {
       const q = document.createElement('canvas');

@@ -71,6 +71,7 @@ import {
   Vezes,
 } from '../mapa/controles';
 import { useTeclas } from '../mapa/teclas';
+import { ForcaDaFumaca, PainelVulcao } from '../mapa/PainelVulcao';
 import { Tela } from './Tela';
 
 const TERRENO: [Operacao, string, NomeIcone, string][] = [
@@ -97,6 +98,8 @@ const CLIMA: [Operacao, string, string][] = [
   ['pantano', 'Pântano', '#545a36'],
   ['neve', 'Neve', '#e6ecf2'],
   ['rocha', 'Rocha', '#847a6c'],
+  ['vulcanica', 'Terra vulcânica', '#4a4240'],
+  ['lava', 'Lava', '#e2541c'],
   ['lago', 'Lago', '#3c7284'],
 ];
 const LINHAS: [TipoLinha, string, NomeIcone, string][] = [
@@ -136,6 +139,7 @@ const LUGARES: [string, [TipoMarco, string, NomeIcone][]][] = [
       ['vortice', 'Vórtice', 'gira'],
     ],
   ],
+  ['Natureza', [['vulcao', 'Vulcão', 'fogo']]],
   ['Só o nome', [['area', 'Nome de área', 'texto']]],
 ];
 const NOME_MARCO = Object.fromEntries(
@@ -201,7 +205,7 @@ function DoMarco({ m }: { m: Marco }) {
             {LUGARES.map(([g, l]) => (
               <optgroup key={g} label={g}>
                 {l.map(([t, n]) => (
-                  <option key={t} value={t}>
+                  <option key={t} value={t} disabled={t === 'vulcao' && m.tipo !== t}>
                     {n}
                   </option>
                 ))}
@@ -209,16 +213,25 @@ function DoMarco({ m }: { m: Marco }) {
             ))}
           </select>
         </label>
-        <Barra
-          rotulo="Tamanho"
-          valor={m.tamanho ?? 1}
-          min={0.5}
-          max={area ? 3 : 2.5}
-          passo={0.1}
-          texto={`${num(m.tamanho ?? 1)}×`}
-          mudar={(tamanho) => muda.marco(m.id, { tamanho }, 'tam')}
-        />
-        {!area && m.tipo !== 'vortice' && (
+        {m.tipo === 'vulcao' ? (
+          <ForcaDaFumaca
+            v={m.fumaca}
+            por={(fumaca) => {
+              muda.marco(m.id, { fumaca }, 'fumaca');
+            }}
+          />
+        ) : (
+          <Barra
+            rotulo="Tamanho"
+            valor={m.tamanho ?? 1}
+            min={0.5}
+            max={area ? 3 : 2.5}
+            passo={0.1}
+            texto={`${num(m.tamanho ?? 1)}×`}
+            mudar={(tamanho) => muda.marco(m.id, { tamanho }, 'tam')}
+          />
+        )}
+        {!['area', 'vortice', 'vulcao'].includes(m.tipo) && (
           <Barra
             rotulo="Giro"
             valor={m.giro ?? 0}
@@ -266,7 +279,7 @@ function DoMarco({ m }: { m: Marco }) {
           />
         </section>
       )}
-      {!area && (
+      {!area && m.tipo !== 'vulcao' && (
         <Encaixe
           mapa={m.mapa}
           onde="na região"
@@ -651,6 +664,8 @@ const DoTerreno = () => {
 const DICA_CLIMA: Partial<Record<Operacao, string>> = {
   planicie: 'Volta ao campo aberto e tira florestas e lagos.',
   lago: 'A água fica na altura de onde você começou.',
+  vulcanica: 'Basalto e cinza. A floresta pintada por cima fica rala e queimada.',
+  lava: 'Rios e poças de lava, que brilham à noite. O vulcão inteiro está em Lugares.',
   floresta:
     'O tipo de árvore vale para todas as florestas do mapa. Elas desviam de rios, estradas e lugares. Força menor deixa a mata mais aberta.',
 };
@@ -698,16 +713,32 @@ const DasLinhas = () => {
     </>
   );
 };
-const DosLugares = () => (
-  <Paleta
-    l={LUGARES}
-    v={usar((s) => s.marco)}
-    por={(marco) => {
-      usar.setState({ marco, sel: null });
-    }}
-    alto
-  />
-);
+const DosLugares = () => {
+  const { marco, molde, r } = usar();
+  return (
+    <>
+      <Paleta
+        l={LUGARES}
+        v={marco}
+        por={(v) => {
+          usar.setState({ marco: v, sel: null });
+        }}
+        alto
+      />
+      {marco === 'vulcao' && (
+        <PainelVulcao
+          v={molde}
+          por={(v) => {
+            usar.setState({ molde: v });
+          }}
+          raios={[0.03, 0.25]}
+          alturas={[500, 4500, 100]}
+          largura={(d) => `${num(d * r.lado)} km`}
+        />
+      )}
+    </>
+  );
+};
 const SECOES: Partial<Record<string, Secao>> = {
   terreno: ['Terreno', 'Pinte com o botão esquerdo. [ e ] mudam o tamanho.', DoTerreno],
   clima: ['Climas', 'O que cobre o chão. As bordas se misturam sozinhas.', DoClima],

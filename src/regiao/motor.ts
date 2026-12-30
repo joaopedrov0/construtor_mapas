@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ate, escala, tracado, type Linha, type Marco, type Ponto, type Regiao } from './modelo';
 import { fbm, N, type Pincel, type Terreno } from './terreno';
 import { MINI, miniatura, RAIO } from './miniaturas';
+import { CRATERA } from '../mapa/fogo';
 import { COMUM, LUGAR, COR_MAR, COR_TERRENO, NORMAL_TERRENO, VERT_TERRENO } from './sombreado';
 
 import { Maquete, materialDe, texturaDe, type Caixa, type ExtrasComuns } from '../mapa/Maquete';
@@ -43,6 +44,8 @@ const FONTE = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
     castelo: 16,
   };
 
+/** Cor das árvores na terra queimada. */
+const CARVAO = new THREE.Color(0.035, 0.03, 0.026);
 export class Motor extends Maquete<Extras> {
   private sol = new THREE.DirectionalLight('#fff1d8', 3.4);
   private ceu = new THREE.HemisphereLight('#cfe0f2', '#6d6552', 1.35);
@@ -50,6 +53,7 @@ export class Motor extends Maquete<Extras> {
   private alt: THREE.DataTexture;
   private ca: THREE.DataTexture;
   private cb: THREE.DataTexture;
+  private cc: THREE.DataTexture;
   private tela2 = document.createElement('canvas');
   private tracos: THREE.CanvasTexture;
   private masc = document.createElement('canvas');
@@ -107,6 +111,7 @@ export class Motor extends Maquete<Extras> {
     this.alt = texturaDe(t.h, N, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter);
     this.ca = texturaDe(t.a, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
     this.cb = texturaDe(t.b, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
+    this.cc = texturaDe(t.c, N, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter);
     const foto = (n: string) =>
       materialDe(TEX[`../../conjuntos/Realista/materiais/${n}.jpg`], ANIS, () => {
         this.pedir();
@@ -115,6 +120,7 @@ export class Motor extends Maquete<Extras> {
       uAlt: { value: this.alt },
       uCa: { value: this.ca },
       uCb: { value: this.cb },
+      uFogo: { value: this.cc },
       uTracos: { value: this.tracos },
       uRocha: { value: foto('rocha') },
       uGrama: { value: foto('grama') },
@@ -335,6 +341,14 @@ export class Motor extends Maquete<Extras> {
           raio: RAIO.vortice * z * (m.tamanho ?? 1),
           cor: m.cor ?? '#8a5cf0',
         })),
+      fumacas: r.marcos
+        .filter((m) => m.tipo === 'vulcao' && !fora(m.x, m.y))
+        .map((m) => ({
+          x: m.x,
+          y: m.y,
+          raio: RAIO.vulcao * z * (m.tamanho ?? 1) * CRATERA,
+          forca: m.fumaca ?? 1,
+        })),
     });
   }
 
@@ -401,6 +415,7 @@ export class Motor extends Maquete<Extras> {
     ligar(this.alt, this.t.h);
     ligar(this.ca, this.t.a);
     ligar(this.cb, this.t.b);
+    ligar(this.cc, this.t.c);
     if (fim) {
       this.plantar();
       this.povoar(true);
@@ -494,7 +509,8 @@ export class Motor extends Maquete<Extras> {
       this.u.uBrilho.value = q.brilho ?? 0;
     }
     const linhas = novo || this.riscos !== r.linhas,
-      vort = (l?: Marco[]) => JSON.stringify(l?.filter((m) => m.tipo === 'vortice'));
+      vort = (l?: Marco[]) =>
+        JSON.stringify(l?.filter((m) => m.tipo === 'vortice' || m.tipo === 'vulcao'));
     if (
       relevo ||
       a?.vida !== r.vida ||
@@ -578,7 +594,7 @@ export class Motor extends Maquete<Extras> {
       if (l.tipo !== 'rota') this.linha(c, l, k, '#fff', 0.22 * z, 3);
     c.fillStyle = '#fff';
     for (const m of this.reg!.marcos) {
-      if (m.tipo === 'vortice') continue;
+      if (m.tipo === 'vortice' || m.tipo === 'vulcao') continue;
       const r = RAIO[m.tipo] * z * (m.tamanho ?? 1);
       if (r) {
         c.beginPath();
@@ -653,8 +669,9 @@ export class Motor extends Maquete<Extras> {
             t.clima('neve', x, w),
             neve ? Math.min(1, Math.max(0, (h - neve + 500) / 700)) : 0,
           ),
-          brejo = t.clima('pantano', x, w);
-        if (seco > 0.5 && sorte > 0.4) continue;
+          brejo = t.clima('pantano', x, w),
+          queimada = t.clima('vulcanica', x, w);
+        if ((seco > 0.5 && sorte > 0.4) || (queimada > 0.5 && sorte > 0.3)) continue;
         const so = this.reg?.arvores,
           cone =
             so && !mar
@@ -684,6 +701,7 @@ export class Motor extends Maquete<Extras> {
         } else if (seco > 0.3) cor.lerp(new THREE.Color(0.2, 0.17, 0.06), seco * 0.6);
         if (brejo > 0.3) cor.lerp(new THREE.Color(0.06, 0.07, 0.035), brejo * 0.7);
         if (frio > 0.1) cor.lerp(new THREE.Color(0.62, 0.68, 0.74), frio * 0.62);
+        cor.lerp(CARVAO, queimada * 0.85);
         l.setColorAt(o, cor);
         q[cone]++;
       }

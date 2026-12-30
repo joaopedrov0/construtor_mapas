@@ -1,5 +1,6 @@
 /** Vida e clima dos mapas de cidades, regiões e construções: pássaros, peixes, vagalumes, nuvens, raios, vórtices, neve e folhas. Tudo se move na placa de vídeo; aqui só se decide onde cada coisa fica. */
 import * as THREE from 'three';
+import { fumegar, type Fumaca } from './mapa/fumaca';
 
 export type Efeito = 'passaros' | 'peixes' | 'vagalumes' | 'nuvens' | 'trovoes' | 'neve' | 'folhas';
 /** Só os ligados, de 0 a 1. */
@@ -37,6 +38,7 @@ export interface Mapa {
   agua: (x: number, y: number) => boolean;
   mata: (x: number, y: number) => number;
   vortices?: Vortice[];
+  fumacas?: Fumaca[];
   /** altura livre de telhados, quando o chão não basta para saber por onde os pássaros passam */ alto?: number;
   /** retângulos onde há água, para achar lagos pequenos: x, y, largura, altura */ aguas?: [
     number,
@@ -247,6 +249,11 @@ export class Cenario {
         a.push(x, Math.max(0, m.em(x, y)) + (1.5 + ac() * 9) * k, y, ac() * 100);
       }
       if (a.length) this.por('vagalumes', quad(), { iA: [a, 4] }, VAGALUME, 8, true);
+    }
+    const fumo = fumegar(this.u, m.fumacas ?? [], m.em);
+    if (fumo) {
+      this.pecas.set(fumo.name, fumo);
+      this.grupo.add(fumo);
     }
     const vs = m.vortices ?? [],
       nn = Math.max(q.nuvens ? 3 + q.nuvens * 19 : 0, q.trovoes ? 3 + q.trovoes * 9 : 0),

@@ -3,6 +3,7 @@ import { tonsDe, type Tons } from '../tons';
 import { coresDe, type Cores } from '../cores';
 import { vidaDe, type Vida } from '../vida';
 import { ondeDe, type Onde } from '../ilha';
+import { nomeVulcao } from '../mapa/fogo';
 export type Telhas = 'comum' | 'oriental';
 export interface Ponto {
   x: number;
@@ -32,6 +33,7 @@ export type TipoMarco =
   | 'covil'
   | 'pedras'
   | 'vortice'
+  | 'vulcao'
   | 'area';
 export interface Marco {
   id: string;
@@ -42,6 +44,7 @@ export interface Marco {
   /** 1 é o normal */ tamanho?: number;
   giro?: number;
   /** só do vórtice */ cor?: string;
+  /** só do vulcão: 0 é adormecido, vazio é 1 */ fumaca?: number;
   /** vazio segue a região */ telhado?: Telhas;
   tons?: Tons;
   notas?: string;
@@ -275,6 +278,7 @@ const PROPRIOS: Partial<Record<TipoMarco, string[]>> = {
   area: ['Terras', 'Planícies', 'Mar'],
 };
 export function sortearNome(t: TipoMarco, usados: string[] = []): string {
+  if (t === 'vulcao') return nomeVulcao(usados);
   let n = '';
   for (let i = 0; i < 30; i++) {
     const l = PROPRIOS[t] ?? COMECO;

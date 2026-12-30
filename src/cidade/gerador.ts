@@ -26,12 +26,18 @@ export interface Receita {
   muralha: boolean;
   /** de que lado fica o mar, ou para onde corre o rio, em radianos */ rumo?: number;
   nome?: string;
+  /** nasce em terra vulcânica */ vulcanica?: boolean;
 }
 const passo = (a: number, b: number, v: number) => {
   v = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return v * v * (3 - 2 * v);
 };
-export function gerar({ semente, lado, agua, muralha, rumo, nome }: Receita): {
+export function gerar(r: Receita): { c: Cidade; t: Chao } {
+  const g = sortear(r);
+  if (r.vulcanica) g.t.vulcanizar();
+  return g;
+}
+function sortear({ semente, lado, agua, muralha, rumo, nome }: Receita): {
   c: Cidade;
   t: Chao;
 } {

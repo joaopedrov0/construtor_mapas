@@ -1,4 +1,5 @@
 /** Miniaturas dos lugares, montadas por código. Medidas em km de um mapa de 60 km; `chao` dá a altura do terreno ao redor do centro. */
+import { RAIO_VULCAO } from '../mapa/fogo';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { TipoMarco } from './modelo';
@@ -318,7 +319,10 @@ class Obra {
   }
 }
 
-const OBRAS: Record<Exclude<TipoMarco, 'area' | 'vortice'>, (o: Obra, agua: number) => void> = {
+const OBRAS: Record<
+  Exclude<TipoMarco, 'area' | 'vortice' | 'vulcao'>,
+  (o: Obra, agua: number) => void
+> = {
   capital(o) {
     o.castelo(1.15);
     o.bairro(74, 0.68, 1.62, 0.95);
@@ -520,6 +524,7 @@ export const RAIO: Record<TipoMarco, number> = {
   covil: 0.85,
   pedras: 0.8,
   vortice: 4.6,
+  vulcao: RAIO_VULCAO,
   area: 0,
 };
 /** Quanto as miniaturas são maiores do que suas medidas. */
@@ -532,7 +537,7 @@ export function miniatura(
   oriental = false,
   tons?: Tons,
 ): THREE.BufferGeometry | null {
-  if (tipo === 'area' || tipo === 'vortice') return null;
+  if (tipo === 'area' || tipo === 'vortice' || tipo === 'vulcao') return null;
   const o = new Obra(
     chao,
     [...id].reduce((s, c) => (Math.imul(s, 31) + c.charCodeAt(0)) | 0, 7),

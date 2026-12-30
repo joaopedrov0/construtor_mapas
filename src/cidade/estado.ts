@@ -1,11 +1,14 @@
 /** Estado do editor de cidades. O chão fica fora do React: é grande e muda a cada quadro do pincel. */
 import { create } from 'zustand';
 import { criarArquivo } from '../mapa/arquivo';
+import type { Molde } from '../mapa/fogo';
 import { criarHistoria, mudarLugar, trocar, type Acoes, type Comum } from '../mapa/historia';
 import { Chao, guardar, ler, TUDO, type Area, type Copia, type Operacao } from './chao';
+import { RAIO } from './casario';
 import { deFrente, gerar, type Receita } from './gerador';
 import { juntar, marca, type Estrago } from './danos';
 import {
+  construido,
   LARGURA,
   MAX_BAIRROS,
   nomeBairro,
@@ -42,6 +45,7 @@ interface Estado extends Comum<Cidade, Area, Copia>, Acoes<Cidade, Area, Copia> 
   bairro: number;
   via: TipoVia;
   marco: TipoMarco;
+  /** o próximo vulcão */ molde: Molde;
   estrago: Estrago;
   sel: Selecao;
   traco: Ponto[];
@@ -64,6 +68,7 @@ export const usar = create<Estado>((set, get) => ({
   bairro: 0,
   via: 'rua',
   marco: 'taverna',
+  molde: { raio: 0.2, altura: 110, lava: true },
   estrago: 'ambos',
   sel: null,
   traco: [],
@@ -205,10 +210,25 @@ export function colocar(p: Ponto) {
         s.marco,
         s.r.marcos.map((q) => q.nome),
       ),
-      ...(s.marco === 'area' ? {} : { giro: deFrente(s.r, p) }),
+      ...(!construido({ tipo: s.marco }) ? {} : { giro: deFrente(s.r, p) }),
     };
-  s.mudar((r) => ({ ...r, marcos: [...r.marcos, m] }));
+  if (m.tipo === 'vulcao') erguer(m);
+  else s.mudar((r) => ({ ...r, marcos: [...r.marcos, m] }));
   s.por({ sel: { tipo: 'marco', id: m.id } });
+}
+/** Ergue a montanha no chão e põe o lugar em cima, em um passo só do desfazer. */
+function erguer(m: Marco) {
+  const { molde, pintou } = usar.getState(),
+    antes = chao.copia(),
+    base = Math.max(1.5, chao.em(m.x, m.y, chao.h)),
+    area = chao.vulcao({ ...molde, x: m.x, y: m.y, base, semente: Math.random() * 1e4 }),
+    v: Marco = {
+      ...m,
+      tamanho: +((molde.raio * chao.lado) / RAIO.vulcao).toFixed(2),
+      ...(molde.lava ? {} : { fumaca: 0 }),
+    };
+  pintou(area, antes, (r) => ({ ...r, marcos: [...r.marcos, v] }));
+  vista.motor?.chaoMudou();
 }
 export function concluirVia() {
   const s = usar.getState();

@@ -4,6 +4,7 @@ import { suave, type Ponto } from '../regiao/modelo';
 import { coresDe, type Cores } from '../cores';
 import { danosDe, type Dano } from './danos';
 import { vidaDe, type Vida } from '../vida';
+import { nomeVulcao } from '../mapa/fogo';
 export type { Ponto };
 /** Em terra quando vazio. */
 import type { Onde } from '../ilha';
@@ -50,6 +51,7 @@ export type TipoMarco =
   | 'cemiterio'
   | 'doca'
   | 'casa'
+  | 'vulcao'
   | 'area';
 export interface Marco {
   id: string;
@@ -59,6 +61,7 @@ export interface Marco {
   nome: string;
   tamanho?: number;
   giro?: number;
+  /** só do vulcão: 0 é adormecido, vazio é 1 */ fumaca?: number;
   /** vazio segue a cidade */ telhado?: Telhas;
   tons?: Tons;
   ritmo?: Ritmo;
@@ -178,6 +181,7 @@ export const RITMO_MARCO: Record<TipoMarco, Ritmo> = {
   cemiterio: [0.02, 0.1, 0.12, 0.03],
   doca: [0.7, 0.9, 0.55, 0.35],
   casa: [0.05, 0.3, 0.3, 0.3],
+  vulcao: [0, 0, 0, 0],
   area: [0, 0, 0, 0],
 };
 /** Quanto cada período pesa em uma hora: no meio dele, só ele; entre dois, um pouco de cada. */
@@ -340,7 +344,9 @@ const livre = (l: string[], u: string[], ac: () => number) => {
 export const nomeBairro = (t: TipoBairro, usados: string[] = [], ac: () => number = Math.random) =>
     livre(NB[t], usados, ac),
   nomeMarco = (t: TipoMarco, usados: string[] = [], ac: () => number = Math.random) =>
-    livre(NM[t]!, usados, ac);
+    t === 'vulcao' ? nomeVulcao(usados) : livre(NM[t]!, usados, ac);
+/** Lugares que são uma construção; o vulcão e os nomes de área não são. */
+export const construido = (m: Pick<Marco, 'tipo'>) => m.tipo !== 'area' && m.tipo !== 'vulcao';
 export const nomeCidade = (ac: () => number = Math.random) => {
   const de = (l: string[]) => l[Math.floor(ac() * l.length)];
   return `${de(['Porto', 'Vau', 'Monte', 'Pedra', 'Vila', 'Forte', 'Ponte', 'Campo'])} ${de(['Claro', 'do Corvo', 'do Rei', 'Alto', 'da Bruma', 'do Lobo', 'dos Ventos', 'Velho', 'da Aurora'])}`;

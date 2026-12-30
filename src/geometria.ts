@@ -1,4 +1,5 @@
 /** Transforma andares em malhas. Tudo de um mesmo material vira uma malha só, para desenhar rápido. */
+import { beiradas } from './beirada';
 import { ehPonte, suave } from './caminhos';
 import { cupula, encosta, rumo, type Beira } from './rocha';
 import { casas } from './casas';
@@ -1216,14 +1217,20 @@ function montarParte(p: Projeto, i: number, o: Opcoes): Baldes {
           g.chapa(v, t + (toca(x, y) ? 0.002 : LAJE), true, lt);
           g.chapa(v, t - 0.02, false, lt);
         });
-        for (const [j, q] of f.pontos.entries()) {
-          const r = f.pontos[(j + 1) % f.pontos.length],
-            mx = (q.x + r.x) / 2,
-            my = (q.y + r.y) / 2;
-          if (chave(Math.floor(mx), Math.floor(my)) in cima || toca(Math.floor(mx), Math.floor(my)))
-            continue;
-          g.parede(q, r, 0, Math.hypot(r.x - q.x, r.y - q.y) * Q, -b, b, t - 0.02, t + LAJE, 1, lt);
-        }
+        for (const [j, q] of f.pontos.entries())
+          for (const [u, v] of beiradas(q, f.pontos[(j + 1) % f.pontos.length], b, an2))
+            g.parede(
+              u,
+              v,
+              0,
+              Math.hypot(v.x - u.x, v.y - u.y) * Q,
+              -b,
+              b,
+              t - 0.02,
+              t + LAJE,
+              1,
+              lt,
+            );
       }
     // forro: fecha o cômodo por baixo do telhado, para quem olha de baixo ou pela janela
     const forro = pega(B, real ? 'obj:realista/madeira_obj' : 'obj:madeira');

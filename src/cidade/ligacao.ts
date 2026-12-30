@@ -21,6 +21,7 @@ export function receita(r: Regiao, t: Terreno, m: Marco): Receita {
       lado,
       muralha: lado > 600,
       nome: m.nome || undefined,
+      ...(t.clima('vulcanica', m.x, m.y) > 0.4 ? { vulcanica: true } : {}),
     };
   let x = 0,
     y = 0;

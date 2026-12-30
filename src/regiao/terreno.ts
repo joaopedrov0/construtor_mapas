@@ -1,5 +1,6 @@
 /** Relevo e climas de uma região, em uma grade fixa. Os pincéis usam ruído para o resultado parecer natural. */
 import type { Area } from '../mapa/gestos';
+import { erguerVulcao, pincelar, temFogo, type Vulcao } from '../mapa/fogo';
 export const N = 513,
   ALTO = 6000,
   FUNDO = -1500;
@@ -13,6 +14,8 @@ export const CLIMAS = [
   'lavoura',
   'lago',
   'floresta',
+  'vulcanica',
+  'lava',
 ] as const;
 export type Clima = (typeof CLIMAS)[number];
 export type Operacao =
@@ -96,6 +99,7 @@ export class Terreno {
   h = new Float32Array(N * N);
   /** climas: 4 canais em cada, de 0 a 255 */ a = new Uint8Array(N * N * 4);
   b = new Uint8Array(N * N * 4);
+  /** terra vulcânica e lava */ c = new Uint8Array(N * N * 4);
   constructor(
     public lado = 60,
     tipo: 'terra' | 'mar' = 'terra',
@@ -105,6 +109,7 @@ export class Terreno {
   limpar(tipo: 'terra' | 'mar') {
     this.a.fill(0);
     this.b.fill(0);
+    this.c.fill(0);
     const k = 60 / this.lado;
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
@@ -135,7 +140,7 @@ export class Terreno {
       i = Math.max(0, Math.min(N - 1, Math.round(x * k))),
       j = Math.max(0, Math.min(N - 1, Math.round(y * k))),
       n = CLIMAS.indexOf(c);
-    return (n < 4 ? this.a : this.b)[(j * N + i) * 4 + (n % 4)] / 255;
+    return [this.a, this.b, this.c][n >> 2][(j * N + i) * 4 + (n % 4)] / 255;
   }
   /** Uma carimbada do pincel. `antes`: alturas do começo do traço, para repassar não empilhar serra sobre serra. `alvo` é a altura do começo do traço, para planaltos e lagos. */
   pintar(p: Pincel, x: number, y: number, alvo: number, antes: Float32Array = this.h): Area {
@@ -172,13 +177,14 @@ export class Terreno {
             some = (arr: Uint8Array, c: number) => {
               arr[o * 4 + c] *= 1 - q;
             };
+          pincelar(this.c, o * 4, p.op, q);
           if (p.op === 'floresta') b[o * 4 + 3] = Math.max(b[o * 4 + 3], q * 255);
           else {
             for (let c = 0; c < 4; c++) {
               some(a, c);
-              if (c < 3 || !['neve', 'pantano', 'rocha'].includes(p.op)) some(b, c);
+              if (c < 3 || !['neve', 'pantano', 'rocha', 'vulcanica'].includes(p.op)) some(b, c);
             }
-            if (canal >= 0) {
+            if (canal >= 0 && canal < 8) {
               const arr = canal < 4 ? a : b;
               arr[o * 4 + (canal % 4)] = Math.max(arr[o * 4 + (canal % 4)], q * 255);
             }
@@ -214,7 +220,8 @@ export class Terreno {
                   H,
                   mistura(Math.max(H, 20), -60 - 340 * passo(0.3, 1, q), passo(0.16, 0.4, q)),
                 );
-          if (p.op === 'mar' && n < 0) b[o * 4 + 3] = b[o * 4 + 2] = 0;
+          if (p.op === 'mar' && n < 0)
+            b[o * 4 + 3] = b[o * 4 + 2] = this.c[o * 4] = this.c[o * 4 + 1] = 0;
         } else if (p.op === 'planalto') n = mistura(H, alvo, passo(0, 0.45, f));
         else if (p.op === 'subir' || p.op === 'descer')
           n = H + (p.op === 'subir' ? 1 : -1) * f * p.forca * 55;
@@ -234,8 +241,22 @@ export class Terreno {
       }
     return { x0, y0, x1, y1 };
   }
+  /** Ergue um vulcão, queimando o que havia em volta. */
+  vulcao(v: Vulcao): Area {
+    const { a, b } = this;
+    return erguerVulcao(
+      { n: N, lado: this.lado, h: this.h, fogo: this.c, canais: 4 },
+      v,
+      (o, { terra, lava }) => {
+        const fica = 1 - terra;
+        for (let k = 0; k < 4; k++) a[o * 4 + k] *= fica;
+        for (let k = 0; k < 3; k++) b[o * 4 + k] *= fica;
+        b[o * 4 + 3] *= 1 - Math.max(terra * 0.9, lava);
+      },
+    );
+  }
   copia(): Copia {
-    return { h: this.h.slice(), a: this.a.slice(), b: this.b.slice() };
+    return { h: this.h.slice(), a: this.a.slice(), b: this.b.slice(), c: this.c.slice() };
   }
   recorte(r: Area, de: Copia = this): Copia {
     const w = r.x1 - r.x0 + 1,
@@ -244,12 +265,14 @@ export class Terreno {
         h: new Float32Array(w * n),
         a: new Uint8Array(w * n * 4),
         b: new Uint8Array(w * n * 4),
+        c: new Uint8Array(w * n * 4),
       };
     for (let j = 0; j < n; j++) {
       const o = (r.y0 + j) * N + r.x0;
       c.h.set(de.h.subarray(o, o + w), j * w);
       c.a.set(de.a.subarray(o * 4, (o + w) * 4), j * w * 4);
       c.b.set(de.b.subarray(o * 4, (o + w) * 4), j * w * 4);
+      if (de.c) c.c?.set(de.c.subarray(o * 4, (o + w) * 4), j * w * 4);
     }
     return c;
   }
@@ -261,6 +284,8 @@ export class Terreno {
       this.h.set(c.h.subarray(j * w, (j + 1) * w), o);
       this.a.set(c.a.subarray(j * w * 4, (j + 1) * w * 4), o * 4);
       this.b.set(c.b.subarray(j * w * 4, (j + 1) * w * 4), o * 4);
+      if (c.c) this.c.set(c.c.subarray(j * w * 4, (j + 1) * w * 4), o * 4);
+      else this.c.fill(0, o * 4, (o + w) * 4);
     }
   }
 }
@@ -268,6 +293,7 @@ export interface Copia {
   h: Float32Array;
   a: Uint8Array;
   b: Uint8Array;
+  /** falta nas cópias guardadas antes dos vulcões */ c?: Uint8Array;
 }
 export const TUDO: Area = { x0: 0, y0: 0, x1: N - 1, y1: N - 1 };
 
@@ -297,7 +323,14 @@ export async function guardar(c: Copia): Promise<Guardado> {
     h[i] = v - antes;
     antes = v;
   } // só a diferença: comprime bem melhor
-  const m = new Uint8Array(N * N * 8);
+  // sem vulcões, o arquivo continua como antes, e versões antigas do editor o abrem
+  const fogo = c.c && temFogo(c.c) ? c.c : null,
+    m = new Uint8Array(N * N * (fogo ? 10 : 8));
+  if (fogo)
+    for (let i = 0; i < N * N; i++) {
+      m[8 * N * N + i] = fogo[i * 4];
+      m[9 * N * N + i] = fogo[i * 4 + 1];
+    }
   for (let i = 0; i < N * N; i++)
     for (let k = 0; k < 4; k++) {
       m[k * N * N + i] = c.a[i * 4 + k];
@@ -309,6 +342,16 @@ export async function guardar(c: Copia): Promise<Guardado> {
   ]);
   return { n: N, alturas: texto(x), climas: texto(y) };
 }
+/** As duas camadas do fim do arquivo; os de antes dos vulcões não têm. */
+function lerFogo(m: Uint8Array): Uint8Array {
+  const c = new Uint8Array(N * N * 4),
+    n = m.length > N * N * 8 ? N * N : 0;
+  for (let i = 0; i < n; i++) {
+    c[i * 4] = m[8 * N * N + i];
+    c[i * 4 + 1] = m[9 * N * N + i];
+  }
+  return c;
+}
 export async function ler(g: Guardado): Promise<Copia> {
   if (g?.n !== N || typeof g.alturas !== 'string' || typeof g.climas !== 'string')
     throw new Error('O terreno deste arquivo não pôde ser lido.');
@@ -316,13 +359,14 @@ export async function ler(g: Guardado): Promise<Copia> {
     fluxo(bytes(g.alturas), new DecompressionStream('gzip')),
     fluxo(bytes(g.climas), new DecompressionStream('gzip')),
   ]);
-  if (x.length !== N * N * 2 || m.length !== N * N * 8)
+  if (x.length !== N * N * 2 || ![8, 10].includes(m.length / (N * N)))
     throw new Error('O terreno deste arquivo está incompleto.');
   const d = new Int16Array(x.buffer, x.byteOffset, N * N),
     c: Copia = {
       h: new Float32Array(N * N),
       a: new Uint8Array(N * N * 4),
       b: new Uint8Array(N * N * 4),
+      c: lerFogo(m),
     };
   let v = 0;
   for (let i = 0; i < d.length; i++) {

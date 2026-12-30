@@ -1,6 +1,7 @@
 /** Cores do terreno, da água e da grade, calculadas na placa de vídeo. */
 import { TOM } from '../cores';
 import { NUBLADO } from '../vida';
+import { FOGO } from '../mapa/fogo';
 /** Recorte da ilha no céu e a luz que as ondas fazem no fundo do mar. Pede `vn`, `nublado` e `uLado`. */
 export const LUGAR = /* glsl */ `uniform float uOnde, uTempo; uniform sampler2D uIlha;
 void naIlha(vec2 p){ if(uOnde > .5 && uOnde < 1.5){ vec2 d = p/uLado-.5; if(length(d) > texture2D(uIlha, vec2(atan(d.y, d.x)/6.2831853+.5, .5)).r) discard; } }
@@ -24,7 +25,7 @@ vec3 marcas(vec3 c, vec2 p){
     d *= uGrade.y; float gr = clamp(uGrade.y/px/120., 1., 2.4); c = mix(c, c*.25, (1.-smoothstep(px*.55*gr, px*1.5*gr, d))*.62); }
   if(uPincel.w > 0.){ float d = abs(length(p-uPincel.xy)-uPincel.z); c = mix(c, vec3(1.), (1.-smoothstep(px, px*2.2, d))*.9); }
   return c; }
-`;
+${FOGO}`;
 export const VERT_TERRENO = /* glsl */ `
 ivec2 iq = ivec2(position.xz*512.+.5); float hv = texelFetch(uAlt, iq, 0).r; vec3 transformed = vec3(position.x*uLado, hv*uY, position.z*uLado);`;
 export const NORMAL_TERRENO = /* glsl */ `
@@ -50,7 +51,8 @@ vec3 rocha = mix(C(132.,122.,108.), C(104.,98.,92.), g1)*(.35+.65*dr); rocha = m
 float alto = smoothstep(1300., 2100., vH+(g2-.5)*900.), wr = max(W(cb.r), max(alto, smoothstep(.10, .26, iny+(g3-.5)*.12))); cor = mix(cor, rocha, wr);
 float praia = (1.-smoothstep(10., 26., vH+(g3-.5)*14.))*(1.-smoothstep(.02,.08,iny)); cor = mix(cor, tom(C(216.,198.,156.)*(.75+.25*da), uTom[6], .55), praia);
 cor = mix(cor, tom(C(150.,138.,108.), uTom[3], .25), smoothstep(0., -60., vH));
-float ws = W(ca.g)*(1.-smoothstep(.3,.5,iny+(g3-.5)*.1)); if(uNeve > 0.) ws = max(ws, smoothstep(-260., 320., vH-uNeve+(g2-.5)*700.)*(1.-smoothstep(.42,.72,iny+(g3-.5)*.2))); cor = mix(cor, C(236.,240.,246.)*(.93+.1*g3), ws);
+vec2 fg = texture2D(uFogo, p/uLado*(512./513.)+.5/513.).rg; float wf = W(fg.r); if(wf > 0.) cor = mix(cor, basalto(u, g1, g3, dr), wf*.94);
+float ws = W(ca.g)*(1.-smoothstep(.3,.5,iny+(g3-.5)*.1)); if(uNeve > 0.) ws = max(ws, smoothstep(-260., 320., vH-uNeve+(g2-.5)*700.)*(1.-smoothstep(.42,.72,iny+(g3-.5)*.2))*(1.-.9*wf)); cor = mix(cor, C(236.,240.,246.)*(.93+.1*g3), ws);
 if(uNeva > 0.){ float nv = smoothstep(.75, .25, g2*.7+g3*.3-uNeva*.45+.12)*uNeva*(1.-smoothstep(.45,.75,iny)); cor = mix(cor, C(232.,237.,244.)*(.93+.1*g3), nv*.9); }
 float aspero = mix(.95, .8, ws), lago = smoothstep(.42,.5, cb.b+(g2-.5)*.06), rio = smoothstep(.42,.58, tr.r), agua = max(max(lago, rio), poca*.8); if(uOnde > 1.5) agua *= .25+.75*uBrilho; /* debaixo da água, rios e lagos viram só sulcos mais escuros */
 cor = mix(cor, cor*.55, smoothstep(.08,.4,tr.r)*(1.-rio)*.8);
@@ -58,7 +60,7 @@ vec3 via = tom(C(196.,170.,124.), uTom[3], .3); cor = mix(cor, via*(.85+.25*g3),
 float crosta = 0.; if(uBrilho > 0.) crosta = smoothstep(.4,.68, fb(u*2.2))*(.6+.4*vn(u*17.))*uBrilho; cor = mix(cor, tom(mix(C(66.,112.,122.), C(34.,78.,100.), lago*(.6+.3*g1)+rio*(1.-lago)*.3), uTom[4], .11)*(1.-crosta*.6), agua); aspero = mix(aspero, mix(.55, .25, lago), agua);
 cor = mix(cor, via*.8, rio*smoothstep(.3,.7,tr.g));
 float perto = max(smoothstep(.02,.42,cb.b), max(smoothstep(.02,.4,tr.r), (1.-smoothstep(0.,30.,vH))*.6)); vec3 brilho = uTom[4].rgb*uBrilho*(agua*(.85-crosta*.7)*(1.-smoothstep(.3,.7,tr.g)*rio)+perto*(1.-agua)*.22);
-cor *= banho(p); cor = marcas(cor, p);`;
+cor *= banho(p); brilho += acender(cor, fg.g*(1.-rio), g3, u*1.7); cor = marcas(cor, p);`;
 export const COR_MAR = /* glsl */ `
 naIlha(vP); vec2 p = vP, u = p*60./uLado; float fundo = -alturaEm(p), on = fb(u*1.3), raso = exp(-max(fundo,0.)/70.); if(fundo < -40.) discard;
 vec3 cor = mix(C(22.,58.,86.), C(38.,92.,112.), exp(-max(fundo,0.)/260.)); cor = mix(cor, C(92.,160.,156.), raso); cor *= .92+.16*on; cor = tom(cor, uTom[4], .11); float crosta = 0.; if(uBrilho > 0.) crosta = smoothstep(.4,.68, fb(u*1.6))*(.6+.4*vn(u*13.))*uBrilho; cor *= 1.-crosta*.6; vec3 brilho = uTom[4].rgb*uBrilho*(.85-crosta*.7);

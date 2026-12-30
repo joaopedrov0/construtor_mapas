@@ -333,6 +333,8 @@ export const aoCarregar = (f: () => void) => {
 export async function prontas() {
   while (pendentes.size) await Promise.all(pendentes);
 }
+/** Se alguma textura pedida ainda não chegou. */
+export const faltaTextura = () => pendentes.size > 0;
 const real = (nome: string) => {
   const id = nome.slice(nome.indexOf(':') + 1);
   return REAIS.has(id) && url(id) ? id : null;

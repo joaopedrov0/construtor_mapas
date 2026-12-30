@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { Cores } from '../cores';
 import type { Vida } from '../vida';
 import { criarArquivo } from '../mapa/arquivo';
+import { RAIO_VULCAO, type Molde } from '../mapa/fogo';
 import { criarHistoria, mudarLugar, trocar, type Acoes, type Comum } from '../mapa/historia';
 import { exemplo } from './exemplo';
 import type { Motor } from './motor';
@@ -29,6 +30,7 @@ interface Estado extends Comum<Regiao, Area, Copia>, Acoes<Regiao, Area, Copia> 
   pincel: { raio: number; altura: number; forca: number };
   linha: TipoLinha;
   marco: TipoMarco;
+  /** o próximo vulcão */ molde: Molde;
   sel: Selecao;
   traco: Ponto[];
   planta: boolean;
@@ -45,6 +47,7 @@ export const usar = create<Estado>((set, get) => ({
   pincel: { raio: 5, altura: 2600, forca: 0.7 },
   linha: 'rio',
   marco: 'cidade',
+  molde: { raio: 0.09, altura: 2400, lava: true },
   sel: null,
   traco: [],
   planta: false,
@@ -116,8 +119,23 @@ export function colocar(p: Ponto) {
         s.r.marcos.map((q) => q.nome),
       ),
     };
-  s.mudar((r) => ({ ...r, marcos: [...r.marcos, m] }));
+  if (m.tipo === 'vulcao') erguer(m);
+  else s.mudar((r) => ({ ...r, marcos: [...r.marcos, m] }));
   s.por({ sel: { tipo: 'marco', id: m.id } });
+}
+/** Ergue a montanha no terreno e põe o lugar em cima, em um passo só do desfazer. */
+function erguer(m: Marco) {
+  const { molde, pintou } = usar.getState(),
+    antes = terreno.copia(),
+    base = Math.max(5, terreno.em(m.x, m.y)),
+    area = terreno.vulcao({ ...molde, x: m.x, y: m.y, base, semente: Math.random() * 1e4 }),
+    v: Marco = {
+      ...m,
+      tamanho: +((molde.raio * 60) / RAIO_VULCAO).toFixed(2),
+      ...(molde.lava ? {} : { fumaca: 0 }),
+    };
+  pintou(area, antes, (r) => ({ ...r, marcos: [...r.marcos, v] }));
+  vista.motor?.terrenoMudou();
 }
 export function concluirLinha() {
   const s = usar.getState();

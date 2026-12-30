@@ -3,7 +3,7 @@ import type { Captura, Projeto } from './modelo';
 import { marcarPendente, usar } from './estado';
 import { doConjunto, doProjeto } from './pecas';
 import { baixar, baixarOuAvisar } from './salvar';
-import { prontas } from './texturas';
+import { faltaTextura, prontas } from './texturas';
 import { gerarUvtt } from './uvtt';
 const limpo = (s: string) =>
   s
@@ -25,34 +25,33 @@ const base64 = (b: Blob) =>
     l.onerror = () => erro(l.error);
     l.readAsDataURL(b);
   });
-export async function exportarPng(m: Motor, p: Projeto, c: Captura) {
+/** Um andar que ainda não foi aberto só pede as texturas dele na hora da foto: nesse caso, espera e tira outra. */
+async function comTexturas(tirar: () => HTMLCanvasElement) {
   await prontas();
-  await baixar(await png(m.fotografar(c)), `${limpo(p.nome)}-${limpo(c.nome)}-${c.w}x${c.h}.png`);
+  const c = tirar();
+  if (!faltaTextura()) return c;
+  await prontas();
+  return tirar();
+}
+export async function exportarPng(m: Motor, p: Projeto, c: Captura) {
+  const foto = await comTexturas(() => m.fotografar(c));
+  await baixar(await png(foto), `${limpo(p.nome)}-${limpo(c.nome)}-${c.w}x${c.h}.png`);
 }
 /** A vista atual do editor, em 3840 pixels de largura. */
 export async function exportarVista(m: Motor, p: Projeto) {
-  await prontas();
-  await baixar(await png(m.fotografarVista(3840)), `${limpo(p.nome)}-vista.png`);
+  const foto = await comTexturas(() => m.fotografarVista(3840));
+  await baixar(await png(foto), `${limpo(p.nome)}-vista.png`);
 }
 /** Sem `luzNoUvtt`, a imagem sai clara e sem luz pintada, porque quem ilumina é a mesa virtual. */
 /** No .uvtt a grade nunca é desenhada na imagem: a mesa virtual põe a dela. */
 export async function exportarUvtt(m: Motor, p: Projeto, c: Captura) {
   const an = c.andar === 'externo' ? p.andares[0] : p.andares.find((a) => a.id === c.andar);
   if (!an) throw new Error('O andar desta captura não existe mais.');
-  await prontas();
+  const foto = await comTexturas(() => m.fotografar({ ...c, grade: false }, !c.luzNoUvtt));
   await baixar(
-    new Blob(
-      [
-        JSON.stringify(
-          gerarUvtt(
-            an,
-            c,
-            await base64(await png(m.fotografar({ ...c, grade: false }, !c.luzNoUvtt))),
-          ),
-        ),
-      ],
-      { type: 'application/json' },
-    ),
+    new Blob([JSON.stringify(gerarUvtt(an, c, await base64(await png(foto))))], {
+      type: 'application/json',
+    }),
     `${limpo(p.nome)}-${limpo(c.nome)}.uvtt`,
   );
 }

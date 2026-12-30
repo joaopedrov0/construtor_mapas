@@ -1,5 +1,6 @@
 /** Relevo, bairros, mata e lavoura de uma cidade, em uma grade fixa. A água é o que fica abaixo de zero. */
 import { fbm, type Area } from '../regiao/terreno';
+import { erguerVulcao, pincelar, temFogo, type Vulcao } from '../mapa/fogo';
 import { traco, type Cidade, type Ponto } from './modelo';
 export const N = 513;
 export type { Area };
@@ -13,6 +14,8 @@ export type Operacao =
   | 'mata'
   | 'lavoura'
   | 'campo'
+  | 'vulcanica'
+  | 'lava'
   | 'bairro'
   | 'semBairro';
 export interface Pincel {
@@ -26,6 +29,7 @@ export interface Copia {
   b: Uint8Array;
   f: Uint8Array;
   l: Uint8Array;
+  /** falta nas cópias guardadas antes dos vulcões */ v?: Uint8Array;
 }
 export const TUDO: Area = { x0: 0, y0: 0, x1: N - 1, y1: N - 1 };
 const passo = (a: number, b: number, v: number) => {
@@ -47,6 +51,7 @@ export class Chao {
   /** número do bairro */ b = new Uint8Array(N * N);
   /** mata */ f = new Uint8Array(N * N);
   l = new Uint8Array(N * N);
+  /** terra vulcânica e lava, dois números por ponto */ v = new Uint8Array(N * N * 2);
   /** altura já com o leito dos rios: é a que vale */ e = new Float32Array(N * N);
   constructor(public lado = 1200) {
     for (let j = 0; j < N; j++)
@@ -83,6 +88,37 @@ export class Chao {
   }
   lavoura(x: number, y: number) {
     return this.l[this.i(x, y)] / 255;
+  }
+  vulcanica(x: number, y: number) {
+    return this.v[this.i(x, y) * 2] / 255;
+  }
+  lava(x: number, y: number) {
+    return this.v[this.i(x, y) * 2 + 1] / 255;
+  }
+  /** Ergue um vulcão. O que havia em cima, bairros também, some. */
+  vulcao(v: Vulcao): Area {
+    const { h, b, f, l } = this;
+    return erguerVulcao(
+      { n: N, lado: this.lado, h, fogo: this.v, canais: 2 },
+      v,
+      (o, { terra }) => {
+        h[o] = Math.min(160, h[o]);
+        if (terra > 0.3) b[o] = 0;
+        f[o] *= 1 - terra;
+        l[o] *= 1 - terra;
+      },
+    );
+  }
+  /** Cobre o mapa inteiro de terra vulcânica, com manchas, e queima parte das matas. */
+  vulcanizar() {
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const o = j * N + i,
+          q = this.h[o] < 0 ? 0 : passo(0.24, 0.42, fbm(this.m(i) / 90 + 60, this.m(j) / 90, 4));
+        this.v[o * 2] = 255 * q;
+        this.f[o] *= 1 - 0.6 * q;
+        this.l[o] *= 1 - 0.8 * q;
+      }
   }
   /** Abre o leito dos rios no relevo pintado. */
   cavar(c: Pick<Cidade, 'vias'>) {
@@ -137,7 +173,11 @@ export class Chao {
           w = 1 - passo(0, 1, d),
           q = w + (fbm(X / e, Y / e, 4) - 0.5) * 0.8 * (1 - w * 0.7);
         if (p.op === 'bairro' || p.op === 'semBairro') {
-          if (d + (fbm(X / 26, Y / 26, 3) - 0.5) * Math.min(0.3, 12 / r) < 0.97 && h[o] > 0)
+          if (
+            d + (fbm(X / 26, Y / 26, 3) - 0.5) * Math.min(0.3, 12 / r) < 0.97 &&
+            h[o] > 0 &&
+            this.v[o * 2 + 1] < 90
+          )
             b[o] = p.op === 'bairro' ? p.bairro : 0;
         } else if (p.op === 'terra')
           h[o] = Math.max(
@@ -149,7 +189,7 @@ export class Chao {
             h[o],
             mistura(Math.max(h[o], 1), -4 - 3 * passo(0.4, 1, q), passo(0.12, 0.42, q)),
           );
-          if (h[o] < 0) b[o] = f[o] = l[o] = 0;
+          if (h[o] < 0) b[o] = f[o] = l[o] = this.v[o * 2] = this.v[o * 2 + 1] = 0;
         } else if (p.op === 'subir' || p.op === 'descer')
           h[o] += (p.op === 'subir' ? 1 : -1) * w * p.forca * 0.8;
         else if (p.op === 'nivelar') h[o] = mistura(h[o], alvo, passo(0, 0.45, w));
@@ -161,7 +201,9 @@ export class Chao {
           h[o] = mistura(h[o], s / 25, w * (0.25 + p.forca * 0.7));
         } else {
           const v = passo(0.2, 0.5, q) * (0.35 + p.forca * 0.65);
-          if (p.op !== 'mata') f[o] *= 1 - v;
+          pincelar(this.v, o * 2, p.op, v);
+          b[o] *= p.op === 'lava' && v > 0.4 ? 0 : 1;
+          if (p.op !== 'mata' && p.op !== 'vulcanica') f[o] *= 1 - v;
           if (p.op !== 'lavoura') l[o] *= 1 - v;
           if (p.op === 'mata') f[o] = Math.max(f[o], v * 255);
           if (p.op === 'lavoura') l[o] = Math.max(l[o], v * 255);
@@ -174,7 +216,13 @@ export class Chao {
     for (let i = 0; i < this.b.length; i++) if (this.b[i] === n) this.b[i] = 0;
   }
   copia(): Copia {
-    return { h: this.h.slice(), b: this.b.slice(), f: this.f.slice(), l: this.l.slice() };
+    return {
+      h: this.h.slice(),
+      b: this.b.slice(),
+      f: this.f.slice(),
+      l: this.l.slice(),
+      v: this.v.slice(),
+    };
   }
   recorte(r: Area, de: Copia = this): Copia {
     const w = r.x1 - r.x0 + 1,
@@ -184,11 +232,17 @@ export class Chao {
         b: new Uint8Array(w * n),
         f: new Uint8Array(w * n),
         l: new Uint8Array(w * n),
+        v: new Uint8Array(w * n * 2),
       };
     for (const q of ['h', 'b', 'f', 'l'] as const)
       for (let j = 0; j < n; j++) {
         const o = (r.y0 + j) * N + r.x0;
         c[q].set(de[q].subarray(o, o + w), j * w);
+      }
+    if (de.v)
+      for (let j = 0; j < n; j++) {
+        const o = ((r.y0 + j) * N + r.x0) * 2;
+        c.v?.set(de.v.subarray(o, o + w * 2), j * w * 2);
       }
     return c;
   }
@@ -198,6 +252,11 @@ export class Chao {
     for (const q of ['h', 'b', 'f', 'l'] as const)
       for (let j = 0; j < n; j++)
         this[q].set(c[q].subarray(j * w, (j + 1) * w), (r.y0 + j) * N + r.x0);
+    for (let j = 0; j < n; j++) {
+      const o = ((r.y0 + j) * N + r.x0) * 2;
+      if (c.v) this.v.set(c.v.subarray(j * w * 2, (j + 1) * w * 2), o);
+      else this.v.fill(0, o, o + w * 2);
+    }
   }
 }
 // ---- arquivo: alturas em passos de 2 cm, tudo comprimido
@@ -214,7 +273,9 @@ export interface Guardado {
 export async function guardar(c: Copia): Promise<Guardado> {
   const n = N * N,
     h = new Int16Array(n),
-    m = new Uint8Array(n * 5);
+    // sem vulcões, o arquivo continua como antes, e versões antigas do editor o abrem
+    fogo = c.v && temFogo(c.v) ? c.v : null,
+    m = new Uint8Array(n * (fogo ? 7 : 5));
   let a = 0;
   for (let i = 0; i < n; i++) {
     const v = Math.round(c.h[i] * 50);
@@ -225,6 +286,7 @@ export async function guardar(c: Copia): Promise<Guardado> {
   m.set(c.b, n * 2);
   m.set(c.f, n * 3);
   m.set(c.l, n * 4);
+  if (fogo) m.set(fogo, n * 5);
   const z = await fluxo(m, new CompressionStream('gzip'));
   let s = '';
   for (let i = 0; i < z.length; i += 32768) s += String.fromCharCode(...z.subarray(i, i + 32768));
@@ -238,7 +300,7 @@ export async function ler(g: Guardado): Promise<Copia> {
       new DecompressionStream('gzip'),
     ),
     n = N * N;
-  if (m.length !== n * 5) throw new Error('O terreno deste arquivo está incompleto.');
+  if (![5, 7].includes(m.length / n)) throw new Error('O terreno deste arquivo está incompleto.');
   const d = new Int16Array(m.slice(0, n * 2).buffer),
     h = new Float32Array(n);
   let a = 0;
@@ -246,5 +308,11 @@ export async function ler(g: Guardado): Promise<Copia> {
     a += d[i];
     h[i] = a / 50;
   }
-  return { h, b: m.slice(n * 2, n * 3), f: m.slice(n * 3, n * 4), l: m.slice(n * 4) };
+  return {
+    h,
+    b: m.slice(n * 2, n * 3),
+    f: m.slice(n * 3, n * 4),
+    l: m.slice(n * 4, n * 5),
+    v: m.length > n * 5 ? m.slice(n * 5) : new Uint8Array(n * 2),
+  };
 }

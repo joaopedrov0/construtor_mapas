@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { particulas, quad } from '../vida';
 import { RAIO, type Obra } from './casario';
 import { daCasa, lerDano, type Dano } from './danos';
-import type { Marco } from './modelo';
+import { construido, type Marco } from './modelo';
 const CHAMAS = 3400,
   PUFES = 1500,
   PEDRAS = 9000;
@@ -137,7 +137,7 @@ export class Ruina {
       }
     }
     for (const m of marcos) {
-      if (m.tipo === 'area') continue;
+      if (!construido(m)) continue;
       const R = RAIO[m.tipo] * (m.tamanho ?? 1) * 0.85,
         z = em(m.x, m.y);
       for (let i = 0, k = Math.round(8 + R * 2.4); i < k; i++) {

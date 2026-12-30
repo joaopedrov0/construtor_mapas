@@ -306,3 +306,20 @@ test('oriental: curvo, com os cantos erguidos e uma aba entre os andares', () =>
   expect(altura(o, 5, 5)).toBeGreaterThan(altura(o, 6.5, 5) + 1);
   expect(altura(o, 7.2, 5)).toBeGreaterThan(3);
 });
+test('reto: a borda do cômodo livre não atravessa o piso do terraço de cima', () => {
+  const forma = (id: string, ...pontos: [number, number][]): Forma => ({
+      id,
+      pontos: pontos.map(([x, y]) => ({ x, y })),
+      fechada: true,
+      amb: 'a',
+      aberturas: [],
+    }),
+    // a borda x = 8 vai de y = 4 a y = 14, e o terraço só cobre até y = 8
+    baixo = { ...novoAndar('b', 3), formas: [forma('f', [0, 4], [8, 4], [8, 14], [5, 14])] },
+    cima = { ...novoAndar('c', 3), formas: [forma('t', [2, 1], [12, 1], [12, 8], [2, 8])] },
+    t = telha(proj({ forma: 'reto' }, baixo, cima));
+  for (const x of [7.9, 8, 8.1])
+    for (const y of [4.5, 6, 7.8]) expect(altura(t, x, y), `${x},${y}`).toBeLessThan(3.03);
+  expect(altura(t, 8.05, 11)).toBeGreaterThan(3.05);
+  expect(altura(telha(proj({ forma: 'reto' }, baixo)), 8.05, 6)).toBeGreaterThan(3.05);
+});

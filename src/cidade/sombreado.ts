@@ -1,6 +1,7 @@
 /** Chão, água, casas e gente da cidade, pintados na placa de vídeo. Unidades em metros. */
 import { TOM } from '../cores';
 import { NUBLADO } from '../vida';
+import { FOGO } from '../mapa/fogo';
 import { DANIFICA } from './danos';
 export const COMUM = /* glsl */ `
 uniform highp sampler2D uAlt; uniform sampler2D uDados, uRuas, uLuzes, uMov, uGrama, uTerra, uCalca, uRocha; uniform sampler2D uB; uniform vec4 uPesos, uPincel; uniform vec3 uCores[41]; uniform float uLado, uNoite, uCalor, uAcesas, uTempo, uTraco, uMostra, uAlvo, uPessoa; uniform vec2 uGrade; uniform vec4 uTom[7]; uniform float uBrilho, uOnde; uniform sampler2D uIlha;
@@ -22,7 +23,7 @@ float movimento(vec2 p){ return dot(texture2D(uMov, p/uLado), uPesos); }
 /* camada de movimento: azul quase vazio, verde, amarelo, vermelho lotado */
 vec3 calor(vec3 c, vec2 p, float f){ if(uCalor < .5) return c; float v = movimento(p); vec3 k = v < .33 ? mix(C(40.,84.,170.), C(48.,160.,120.), v/.33) : v < .66 ? mix(C(48.,160.,120.), C(240.,200.,60.), (v-.33)/.33) : mix(C(240.,200.,60.), C(214.,48.,36.), (v-.66)/.34); return mix(c, k*(.35+dot(c, vec3(.9))), f*smoothstep(.015, .09, v)); }
 vec3 lampiao(vec2 p){ vec2 l = texture2D(uLuzes, vec2(p.x, uLado-p.y)/uLado).rg; return vec3(1., .56, .22)*l.r*uNoite*(1.-dano(p).r)+vec3(1., .36, .07)*arde(p)*(.35+1.5*uNoite)+uTom[4].rgb*l.g*uBrilho*(.25+1.35*uNoite); }
-`;
+${FOGO}`;
 const SOVERT = COMUM.replace(/float h21[\s\S]*?(?=float alturaEm)/, '').replace(
   /\/\* camada[\s\S]*/,
   '',
@@ -50,8 +51,8 @@ vec3 barro = mix(C(146.,124.,94.), C(122.,102.,76.), g2)*(.6+.4*min(dt, 2.)), ca
 float urb = smoothstep(.3,.7,dd.b+(g3-.5)*.35); cor = mix(cor, mix(barro, cor, smoothstep(.5,.75,g2)*.55), urb*.85); cor = mix(cor, calca*.95, urb*smoothstep(.55,.8,dd.a+(g3-.5)*.2));
 float roc = smoothstep(.16,.3,iny+(g3-.5)*.1); cor = mix(cor, tom(mix(C(132.,122.,108.), C(104.,98.,92.), g1)*(.4+.6*dr), uTom[2], .17), roc);
 float praia = (1.-smoothstep(.5, 1.5, vH+(g3-.5)*.9))*(1.-urb*.7); cor = mix(cor, tom(C(204.,186.,146.)*(.8+.2*dt), uTom[3], .36), praia); cor = mix(cor, tom(C(104.,96.,78.), uTom[3], .19), smoothstep(.1, -1.6, vH));
-cor = mix(cor, barro*1.06, smoothstep(.3,.7,tr.g)); cor = mix(cor, calca*1.15, smoothstep(.3,.7,tr.r)); cor *= 1.-.3*smoothstep(.05,.5,tr.b)*(1.-smoothstep(.5,.95,tr.b));
-if(uNeva > 0.) cor = mix(cor, NEVE*(.92+.12*g3), smoothstep(.8, .3, g2*.6+g3*.4-uNeva*.5+.12)*uNeva*(1.-smoothstep(.35,.7,iny))*smoothstep(.2,.9,vH)*(1.-.45*max(smoothstep(.3,.7,tr.g), smoothstep(.3,.7,tr.r)))); { vec2 dn = dano(p); cor = mix(cor, C(112.,102.,90.)*(.55+.6*vn(p*1.3)), smoothstep(.12,.7,dn.r+(g3-.5)*.5)*.62); cor = mix(cor, vec3(.012,.010,.009)*(.7+g3), smoothstep(.12,.75,dn.g+(g3-.5)*.55)*.86); } cor *= banho(p); cor = calor(cor, p, .62); vec3 brilho = lampiao(p)*(cor*1.7+.004); ${MARCAS}`;
+vec2 fg = texture2D(uFogo, p/uLado*(512./513.)+.5/513.).rg; float wf = smoothstep(.3,.65,fg.r+(g3-.5)*.4*step(.01,fg.r))*(1.-urb*.6); if(wf > 0.) cor = mix(cor, basalto(p*.05, g1, g3, dr), wf*.93); cor = mix(cor, barro*1.06, smoothstep(.3,.7,tr.g)); cor = mix(cor, calca*1.15, smoothstep(.3,.7,tr.r)); cor *= 1.-.3*smoothstep(.05,.5,tr.b)*(1.-smoothstep(.5,.95,tr.b));
+if(uNeva > 0.) cor = mix(cor, NEVE*(.92+.12*g3), smoothstep(.8, .3, g2*.6+g3*.4-uNeva*.5+.12)*uNeva*(1.-smoothstep(.35,.7,iny))*smoothstep(.2,.9,vH)*(1.-.45*max(smoothstep(.3,.7,tr.g), smoothstep(.3,.7,tr.r)))); { vec2 dn = dano(p); cor = mix(cor, C(112.,102.,90.)*(.55+.6*vn(p*1.3)), smoothstep(.12,.7,dn.r+(g3-.5)*.5)*.62); cor = mix(cor, vec3(.012,.010,.009)*(.7+g3), smoothstep(.12,.75,dn.g+(g3-.5)*.55)*.86); } cor *= banho(p); vec3 lume = acender(cor, fg.g, g3, p*.055); cor = calor(cor, p, .62); vec3 brilho = lampiao(p)*(cor*1.7+.004)+lume; ${MARCAS}`;
 export const COR_AGUA = /* glsl */ `
 naIlha(vP); vec2 p = vP; float fundo = -alturaEm(p); if(fundo < -1.2) discard; float on = fb(p*.05+uTempo*.02), raso = exp(-max(fundo,0.)/1.4); vec3 cor = mix(C(26.,62.,84.), C(44.,92.,104.), exp(-max(fundo,0.)/4.)); cor = mix(cor, C(92.,140.,130.), raso*.7); cor *= .9+.2*on; cor = tom(cor, uTom[4], .1);
 float esp = smoothstep(.55, .1, fundo+(vn(p*.6)-.5)*.5)*smoothstep(-.05,.05,fundo)*(1.-uBrilho); cor = mix(cor, vec3(.75,.8,.78), esp*.45); float veu = max(smoothstep(-.02, mix(.9, .25, uBrilho), fundo)*.95, esp*.5), crosta = 0.; if(uBrilho > 0.) crosta = smoothstep(.4, .68, fb(p*.07+vec2(uTempo*.012, 0.)))*(.6+.4*vn(p*.5)); cor *= (1.-crosta*.6*uBrilho)*banho(p); vec3 brilho = lampiao(p)*(.05+.12*vn(p*vec2(.5,2.)+uTempo*.3))+uTom[4].rgb*uBrilho*(1.35-1.15*crosta); ${MARCAS}`;

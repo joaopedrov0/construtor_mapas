@@ -39,6 +39,7 @@ import {
   periodo,
   PERIODOS,
   relogio,
+  construido,
   ritmoDe,
   traco,
   type Bairro,
@@ -79,6 +80,7 @@ import {
   useFotos,
 } from '../mapa/controles';
 import { useTeclas } from '../mapa/teclas';
+import { ForcaDaFumaca, PainelVulcao } from '../mapa/PainelVulcao';
 import { Tela } from './Tela';
 
 const TERRENO: [Operacao, string, NomeIcone, string][] = [
@@ -90,7 +92,19 @@ const TERRENO: [Operacao, string, NomeIcone, string][] = [
   ['suavizar', 'Suavizar', 'baixa', 'Arredonda ladeiras ásperas.'],
   ['mata', 'Mata', 'arvore', 'Força menor deixa as árvores mais espaçadas.'],
   ['lavoura', 'Lavouras', 'hex', 'Campos arados em volta da cidade.'],
-  ['campo', 'Campo', 'apagar', 'Tira mata e lavouras.'],
+  [
+    'vulcanica',
+    'Terra vulcânica',
+    'relevo',
+    'Basalto e cinza. A mata pintada por cima fica queimada.',
+  ],
+  [
+    'lava',
+    'Lava',
+    'fogo',
+    'Rios e poças de lava, que brilham à noite. Tira casas e matas. O vulcão inteiro está em Lugares.',
+  ],
+  ['campo', 'Campo', 'apagar', 'Tira mata, lavouras, terra vulcânica e lava.'],
 ];
 const VIAS: [TipoVia, string, NomeIcone, string][] = [
   ['avenida', 'Avenida', 'estrada', 'Larga, calçada e com lampiões.'],
@@ -143,6 +157,7 @@ const LUGARES: [string, [TipoMarco, string, NomeIcone][]][] = [
       ['cemiterio', 'Cemitério', 'baixa'],
     ],
   ],
+  ['Natureza', [['vulcao', 'Vulcão', 'fogo']]],
   ['Só o nome', [['area', 'Nome de área', 'texto']]],
 ];
 const NOME_MARCO = Object.fromEntries(
@@ -264,9 +279,31 @@ const Notas = ({
     </div>
   </section>
 );
+/** Tamanho do lugar; no vulcão, que já é terreno, só a fumaça muda. */
+const Medida = ({ m }: { m: Marco }) =>
+  m.tipo === 'vulcao' ? (
+    <ForcaDaFumaca
+      v={m.fumaca}
+      por={(fumaca) => {
+        muda.marco(m.id, { fumaca }, 'fumaca');
+      }}
+    />
+  ) : (
+    <Barra
+      rotulo="Tamanho"
+      valor={m.tamanho ?? 1}
+      min={0.6}
+      max={m.tipo === 'area' ? 3 : 1.8}
+      passo={0.1}
+      texto={`${num(m.tamanho ?? 1)}×`}
+      mudar={(tamanho) => {
+        muda.marco(m.id, { tamanho }, 'tam');
+      }}
+    />
+  );
 function DoMarco({ m }: { m: Marco }) {
   const s = usar(),
-    area = m.tipo === 'area';
+    area = !construido(m);
   return (
     <>
       <section>
@@ -302,7 +339,7 @@ function DoMarco({ m }: { m: Marco }) {
             {LUGARES.map(([g, l]) => (
               <optgroup key={g} label={g}>
                 {l.map(([t, n]) => (
-                  <option key={t} value={t}>
+                  <option key={t} value={t} disabled={t === 'vulcao' && m.tipo !== t}>
                     {n}
                   </option>
                 ))}
@@ -310,15 +347,7 @@ function DoMarco({ m }: { m: Marco }) {
             ))}
           </select>
         </label>
-        <Barra
-          rotulo="Tamanho"
-          valor={m.tamanho ?? 1}
-          min={0.6}
-          max={area ? 3 : 1.8}
-          passo={0.1}
-          texto={`${num(m.tamanho ?? 1)}×`}
-          mudar={(tamanho) => muda.marco(m.id, { tamanho }, 'tam')}
-        />
+        <Medida m={m} />
         {!area && (
           <Barra
             rotulo="Giro"
@@ -832,7 +861,10 @@ function Pincel({ forca }: { forca?: boolean }) {
         texto={`${p.raio * 2} m`}
         mudar={(raio) => por({ raio })}
       />
-      {(forca || ['subir', 'descer', 'suavizar', 'mata', 'lavoura', 'campo'].includes(s.op)) && (
+      {(forca ||
+        ['subir', 'descer', 'suavizar', 'mata', 'lavoura', 'campo', 'vulcanica', 'lava'].includes(
+          s.op,
+        )) && (
         <Barra
           rotulo="Força"
           valor={p.forca}
@@ -1006,15 +1038,31 @@ const DasVias = () => {
     </>
   );
 };
-const DosLugares = () => (
-  <Paleta
-    l={LUGARES}
-    v={usar((s) => s.marco)}
-    por={(marco) => {
-      usar.setState({ marco, sel: null });
-    }}
-  />
-);
+const DosLugares = () => {
+  const { marco, molde, r } = usar();
+  return (
+    <>
+      <Paleta
+        l={LUGARES}
+        v={marco}
+        por={(v) => {
+          usar.setState({ marco: v, sel: null });
+        }}
+      />
+      {marco === 'vulcao' && (
+        <PainelVulcao
+          v={molde}
+          por={(v) => {
+            usar.setState({ molde: v });
+          }}
+          raios={[0.08, 0.35]}
+          alturas={[30, 150, 5]}
+          largura={(d) => `${num(d * r.lado)} m`}
+        />
+      )}
+    </>
+  );
+};
 const DosDanos = () => {
   const { estrago, r } = usar();
   return (
