@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MOV, movimentar, noTabuleiro, RAIO, type Casa, type Obra } from './casario';
 import { aoTrecho, N, type Chao } from './chao';
 import { CRATERA } from '../mapa/fogo';
+import { Nevoeiro } from '../mapa/nevoa';
 import { DANO, pintarDanos } from './danos';
 import { algaECoral, BORDA, Lugar } from '../onde';
 import { Ruina } from './ruina';
@@ -175,6 +176,7 @@ export class Motor extends Maquete<Extras> {
   private anima = false;
   private centros: { n: number; x: number; y: number }[] = [];
   vida: Cenario;
+  nevoa: Nevoeiro;
   ruina: Ruina;
   lugar: Lugar;
   private danos = new Uint8Array(DANO * DANO * 4);
@@ -292,6 +294,7 @@ export class Motor extends Maquete<Extras> {
     });
     this.ruina = new Ruina(this.u);
     this.lugar = new Lugar(this.u);
+    this.nevoa = new Nevoeiro(this.u, { value: 1 });
     Object.assign(this.u, {
       uNuv: this.vida.u.uNuv,
       uNuvA: this.vida.u.uNuvA,
@@ -427,6 +430,7 @@ export class Motor extends Maquete<Extras> {
       this.sol.target,
       this.ceu,
       this.vida.grupo,
+      this.nevoa.grupo,
       this.ruina.grupo,
       this.lugar.grupo,
     );
@@ -522,7 +526,8 @@ export class Motor extends Maquete<Extras> {
   animar(gente: boolean, vida = gente) {
     this.comGente = gente;
     this.andando = vida;
-    this.anima = gente || (vida && (this.vida.vivo || this.ruina.vivo || this.lugar.vivo));
+    this.anima =
+      gente || (vida && [this.vida, this.ruina, this.lugar, this.nevoa].some((q) => q.vivo));
     this.antesT = performance.now();
     this.pedir();
   }
@@ -576,6 +581,16 @@ export class Motor extends Maquete<Extras> {
           forca: m.fumaca ?? 1,
         })),
     });
+    this.nevoa.assentar(
+      {
+        lado: c.lado,
+        em: (x, y) => t.em(x, y),
+        fora: (x, y) => foraDaIlha(c.onde, c.lado, x, y),
+        fundo: mar,
+        espessura: [0.003, 0.025],
+      },
+      c.nevoa,
+    );
     this.animar(this.comGente, this.andando);
   }
 
@@ -679,6 +694,7 @@ export class Motor extends Maquete<Extras> {
         a?.tons !== c.tons;
     this.pos.uniforms.uFiltro.value = { '': 0, pergaminho: 1, pb: 2 }[c.filtro];
     if (novo || a?.vida !== c.vida || a?.onde !== c.onde || vulcoes(a) !== vulcoes(c)) this.viver();
+    if (this.nevoa.mostrar(c.nevoa)) this.animar(this.comGente, this.andando);
     if (a?.cores !== c.cores) {
       const q = c.cores ?? {};
       TINTAS.forEach((t, i) => {

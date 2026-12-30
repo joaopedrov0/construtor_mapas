@@ -2,6 +2,7 @@
 import { tonsDe, type Tons } from '../tons';
 import { coresDe, type Cores } from '../cores';
 import { vidaDe, type Vida } from '../vida';
+import { nevoaDe, type Nevoa } from '../mapa/nevoa';
 import { ondeDe, type Onde } from '../ilha';
 import { nomeVulcao } from '../mapa/fogo';
 export type Telhas = 'comum' | 'oriental';
@@ -75,6 +76,7 @@ export interface Regiao {
   /** km por dia de viagem */ kmDia: number;
   cores?: Cores;
   vida?: Vida;
+  nevoa?: Nevoa;
   onde?: Onde;
   telhado?: 'oriental';
   tons?: Tons;
@@ -211,6 +213,7 @@ export function validar(d: unknown): Regiao {
   const b = novaRegiao(r.lado),
     cores = coresDe(r.cores),
     vida = vidaDe(r.vida),
+    nevoa = nevoaDe(r.nevoa),
     onde = ondeDe(r.onde),
     tons = tonsDe(r.tons);
   return {
@@ -220,6 +223,7 @@ export function validar(d: unknown): Regiao {
     ...(r.telhado === 'oriental' ? { telhado: 'oriental' as const } : {}),
     ...(cores && { cores }),
     ...(vida && { vida }),
+    ...(nevoa && { nevoa }),
     tipo: 'regiao',
     versao: 1,
     nome: r.nome || b.nome,

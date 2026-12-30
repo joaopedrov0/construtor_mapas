@@ -10,6 +10,7 @@ import { ate, escala, tracado, type Linha, type Marco, type Ponto, type Regiao }
 import { fbm, N, type Pincel, type Terreno } from './terreno';
 import { MINI, miniatura, RAIO } from './miniaturas';
 import { CRATERA } from '../mapa/fogo';
+import { Nevoeiro } from '../mapa/nevoa';
 import { COMUM, LUGAR, COR_MAR, COR_TERRENO, NORMAL_TERRENO, VERT_TERRENO } from './sombreado';
 
 import { Maquete, materialDe, texturaDe, type Caixa, type ExtrasComuns } from '../mapa/Maquete';
@@ -84,6 +85,7 @@ export class Motor extends Maquete<Extras> {
   private reg: Regiao | null = null;
   private riscos: Linha[] | null = null;
   vida: Cenario;
+  nevoa: Nevoeiro;
   private andando = true;
 
   constructor(
@@ -150,6 +152,10 @@ export class Motor extends Maquete<Extras> {
       uIlha: { value: BORDA() },
     });
     this.lugar = new Lugar({ ...this.vida.u, uLado: this.u.uLado });
+    this.nevoa = new Nevoeiro(
+      { ...this.vida.u, uLado: this.u.uLado, uAlt: this.u.uAlt },
+      this.u.uY,
+    );
     // terreno: grade unitária, esticada e levantada no shader
     const { g } = this.malha;
     const mt = new THREE.MeshStandardMaterial(),
@@ -311,6 +317,7 @@ export class Motor extends Maquete<Extras> {
       this.sol.target,
       this.ceu,
       this.vida.grupo,
+      this.nevoa.grupo,
       this.lugar.grupo,
     );
   }
@@ -350,6 +357,10 @@ export class Motor extends Maquete<Extras> {
           forca: m.fumaca ?? 1,
         })),
     });
+    this.nevoa.assentar(
+      { lado: r.lado, em: (a, b) => t.em(a, b) * y, fora, fundo: mar, espessura: [0.006, 0.04] },
+      r.nevoa,
+    );
   }
 
   /** Em terra, no céu ou no fundo do mar: o que aparece em volta, as plantas e a borda da maquete. */
@@ -382,7 +393,7 @@ export class Motor extends Maquete<Extras> {
     return !!this.reg;
   }
   protected viva() {
-    return this.andando && (this.vida.vivo || this.lugar.vivo);
+    return this.andando && (this.vida.vivo || this.lugar.vivo || this.nevoa.vivo);
   }
   protected nivel(x: number, y: number) {
     return this.solo(x, y) * (this.u.uY.value as number);
@@ -517,6 +528,7 @@ export class Motor extends Maquete<Extras> {
       (a?.marcos !== r.marcos && vort(a?.marcos) !== vort(r.marcos))
     )
       this.viver();
+    this.nevoa.mostrar(r.nevoa);
     if (linhas) this.riscar();
     if (
       linhas ||

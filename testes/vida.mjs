@@ -67,7 +67,8 @@ try {
   if (!cid) assert.equal(await quadros(), 0);
   await nav('Ambiente').click();
   await bt('Vida e clima').click();
-  assert.equal(await p.locator('.controles input[type=range]').count(), 7);
+  // os sete efeitos e a névoa baixa
+  assert.equal(await p.locator('.controles input[type=range]').count(), 8);
   await p.getByLabel('Pássaros').fill('0.6');
   assert.deepEqual(await est((E) => window[E].getState().r.vida, E), { passaros: 0.6 });
   await foto('painel');

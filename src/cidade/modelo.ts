@@ -4,6 +4,7 @@ import { suave, type Ponto } from '../regiao/modelo';
 import { coresDe, type Cores } from '../cores';
 import { danosDe, type Dano } from './danos';
 import { vidaDe, type Vida } from '../vida';
+import { nevoaDe, type Nevoa } from '../mapa/nevoa';
 import { nomeVulcao } from '../mapa/fogo';
 export type { Ponto };
 /** Em terra quando vazio. */
@@ -84,6 +85,7 @@ export interface Cidade {
   filtro: Filtro;
   cores?: Cores;
   vida?: Vida;
+  nevoa?: Nevoa;
   onde?: Onde;
   telhado?: 'oriental';
   tons?: Tons;
@@ -253,6 +255,7 @@ export function validar(d: unknown): Cidade {
   const b = novaCidade(r.lado),
     cores = coresDe(r.cores),
     vida = vidaDe(r.vida),
+    nevoa = nevoaDe(r.nevoa),
     danos = danosDe(r.danos),
     tons = tonsDe(r.tons);
   return {
@@ -260,6 +263,7 @@ export function validar(d: unknown): Cidade {
     ...(r.arvores === 'copa' || r.arvores === 'pinheiro' ? { arvores: r.arvores } : {}),
     ...(cores && { cores }),
     ...(vida && { vida }),
+    ...(nevoa && { nevoa }),
     ...(danos && { danos }),
     ...(r.onde === 'ceu' || r.onde === 'mar' ? { onde: r.onde } : {}),
     ...(r.telhado === 'oriental' ? { telhado: 'oriental' as const } : {}),

@@ -80,6 +80,7 @@ import {
   useFotos,
 } from '../mapa/controles';
 import { useTeclas } from '../mapa/teclas';
+import { PainelNevoa } from '../mapa/PainelNevoa';
 import { ForcaDaFumaca, PainelVulcao } from '../mapa/PainelVulcao';
 import { Tela } from './Tela';
 
@@ -739,6 +740,13 @@ function Ambiente() {
     return (
       <>
         {partes}
+        <PainelNevoa
+          v={s.r.nevoa}
+          onde={s.r.onde}
+          por={(nevoa, junto) => {
+            s.mudar((r) => ({ ...r, nevoa }), junto);
+          }}
+        />
         <PainelVida
           v={s.r.vida}
           andando={s.andando}
